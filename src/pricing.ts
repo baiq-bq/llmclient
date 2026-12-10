@@ -1,7 +1,7 @@
 import type { AppliedPricing, Cost, ModelId, PricingEntry, PricingTable, Rates, RateKey, Usage } from './types.js';
 import { invalidConfiguration } from './errors.js';
 
-const keys: RateKey[] = ['input', 'output', 'cachedInput', 'cacheWrite', 'image', 'inputImage'];
+const keys: RateKey[] = ['input', 'output', 'cachedInput', 'cachedInputExplicit', 'cacheWrite', 'cacheWrite1h', 'cacheWrite12h', 'image', 'inputImage', 'imageInput', 'imageOutput'];
 export interface ResolvedPricing { entry: PricingEntry; standardOrigins: AppliedPricing['origins']; longOrigins: AppliedPricing['origins']; contextOrigins?: AppliedPricing['origins'][]; internalSource?: string; internalVersion?: string }
 function validateRates(rates: Rates) {
   if (!rates || typeof rates !== 'object' || Object.keys(rates).some(k => !keys.includes(k as RateKey))) invalidConfiguration();
@@ -66,7 +66,7 @@ export function calculateCost(pricing: ResolvedPricing | undefined, usage: Usage
   };
   const missing: string[] = [];
   let sum = 0; let known = 0;
-  const add = (name: string, tokens: number | undefined, rate: number | undefined) => {
+  const add = (name: RateKey, tokens: number | undefined, rate: number | undefined) => {
     if (tokens === 0) return;
     if (tokens === undefined || rate === undefined || contextUnknown) { missing.push(name); return; }
     sum += tokens * rate / (name === 'image' || name === 'inputImage' ? 1 : 1_000_000); known++;
@@ -74,14 +74,34 @@ export function calculateCost(pricing: ResolvedPricing | undefined, usage: Usage
   const uncached = usage.uncachedInputTokens ?? (usage.inputTokens !== undefined && usage.cachedInputTokens !== undefined && usage.cacheWriteTokens !== undefined
     ? Math.max(0, usage.inputTokens - usage.cachedInputTokens - usage.cacheWriteTokens) : undefined);
   if (usage.images !== undefined) {
-    add('image', usage.images, rates.image);
-    add('inputImage', usage.inputImages, rates.inputImage);
+    if (rates.imageOutput !== undefined && rates.image === undefined && rates.inputImage === undefined) {
+      if (rates.imageInput === undefined) add('input', usage.inputTokens, rates.input);
+      else {
+        add('input', remainder(usage.inputTokens, usage.imageInputTokens), rates.input);
+        add('imageInput', usage.imageInputTokens, rates.imageInput);
+      }
+      if (rates.output !== undefined) add('output', remainder(usage.outputTokens, usage.imageOutputTokens), rates.output);
+      add('imageOutput', usage.imageOutputTokens, rates.imageOutput);
+    } else {
+      add('image', usage.images, rates.image);
+      add('inputImage', usage.inputImages, rates.inputImage);
+    }
     return { currency: 'USD', status: missing.length ? (known ? 'partial' : 'unknown') : 'known', estimatedUsd: missing.length === 0 || known ? sum : null, missing, appliedPricing };
   }
   add('input', uncached, rates.input);
-  add('cachedInput', usage.cachedInputTokens, rates.cachedInput ?? (pricing?.entry.cachedInputFallback === false ? undefined : rates.input));
-  add('cacheWrite', usage.cacheWriteTokens, rates.cacheWrite);
+  const explicitCachedInput = usage.explicitCachedInputTokens ?? 0;
+  add('cachedInput', remainder(usage.cachedInputTokens, explicitCachedInput), rates.cachedInput ?? (pricing?.entry.cachedInputFallback === false ? undefined : rates.input));
+  add('cachedInputExplicit', explicitCachedInput, rates.cachedInputExplicit);
+  const cacheWrite1h = usage.cacheWrite1hTokens ?? 0;
+  const cacheWrite12h = usage.cacheWrite12hTokens ?? 0;
+  add('cacheWrite', remainder(usage.cacheWriteTokens, cacheWrite1h + cacheWrite12h), rates.cacheWrite);
+  add('cacheWrite1h', cacheWrite1h, rates.cacheWrite1h);
+  add('cacheWrite12h', cacheWrite12h, rates.cacheWrite12h);
   add('output', usage.outputTokens, rates.output);
   // Reasoning is part of outputTokens and must not be charged twice.
   return { currency: 'USD', status: missing.length === 0 ? 'known' : known > 0 ? 'partial' : 'unknown', estimatedUsd: missing.length === 0 || known > 0 ? sum : null, missing, appliedPricing };
+}
+
+function remainder(total: number | undefined, part: number | undefined) {
+  return total !== undefined && part !== undefined && part <= total ? total - part : undefined;
 }

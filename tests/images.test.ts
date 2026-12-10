@@ -31,13 +31,29 @@ describe('image generation', () => {
     let body: any; let url: string;
     const send = vi.fn<typeof fetch>(async (input, init) => {
       url = String(input); body = JSON.parse(String(init?.body));
-      return Response.json({ candidates: [{ content: { role: 'model', parts: [{ inlineData: { mimeType: 'image/png', data: png.toString('base64') } }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 100, totalTokenCount: 110 } });
+      return Response.json({ candidates: [{ content: { role: 'model', parts: [{ inlineData: { mimeType: 'image/png', data: png.toString('base64') } }] }, finishReason: 'STOP' }], usageMetadata: {
+        promptTokenCount: 10, candidatesTokenCount: 100, thoughtsTokenCount: 5, totalTokenCount: 115,
+        candidatesTokensDetails: [{ modality: 'IMAGE', tokenCount: 90 }, { modality: 'TEXT', tokenCount: 10 }],
+      } });
     });
     const result = await createLlmClient({ providers: [googleAdapter({ apiKey: 'synthetic' })], fetch: send }).generateImage({ model, prompt: 'Edit this image', aspectRatio: '16:9', files: [{ bytes: png, mediaType: 'image/png' }] });
     expect(url!).toContain(`${apiId}:generateContent`);
     expect(body.generationConfig.imageConfig.aspectRatio).toBe('16:9');
     expect(body.contents[0].parts).toContainEqual({ inlineData: { mimeType: 'image/png', data: png.toString('base64') } });
-    expect(Buffer.from(result.images[0]!.bytes)).toEqual(png); expect(result.cost.status).toBe('unknown');
+    expect(Buffer.from(result.images[0]!.bytes)).toEqual(png);
+    expect(result.usage.imageOutputTokens).toBe(90);
+    expect(result.cost.status).toBe('known');
+    expect(result.cost.estimatedUsd).toBeCloseTo(0.0028275, 12);
+  });
+  it('prices OpenAI image edits by input modality and output tokens', async () => {
+    const send = async () => Response.json({ data: [{ b64_json: png.toString('base64') }], usage: {
+      input_tokens: 100, input_tokens_details: { text_tokens: 20, image_tokens: 80 }, output_tokens: 200, total_tokens: 300,
+    } });
+    const result = await createLlmClient({ providers: [openaiAdapter({ apiKey: 'synthetic' })], fetch: send })
+      .generateImage({ model: ImageModel.GPTImage2, prompt: 'edit', files: [{ bytes: png, mediaType: 'image/png' }] });
+    expect(result.usage).toMatchObject({ imageInputTokens: 80, imageOutputTokens: 200 });
+    expect(result.cost.status).toBe('known');
+    expect(result.cost.estimatedUsd).toBeCloseTo(0.00674, 12);
   });
   it('prices reference images and sends edits to xAI', async () => {
     let body: any; let url: string;

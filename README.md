@@ -83,7 +83,7 @@ Gemini 4 supports up to 65,536 output tokens through the synchronous adapter. Ne
 ### Provider-specific notes
 
 - **DeepSeek** uses native Chat Completions and preserves `reasoning_content` across conversation and tool steps. The supported efforts are `none`, `low`, `high` and `max`. The provider defaults to `high` when omitted. The output limit is 393,216 tokens including reasoning. Flash accepts common image formats including GIF, and the text adapter does not expose PDF or temperature. [DeepSeek model details](https://api-docs.deepseek.com/quick_start/pricing/)
-- **Kimi** uses native Chat Completions, preserves reasoning across turns and sends strict JSON Schema for objects. The adapter caps output at 32,768 tokens and accepts PNG, JPEG, WebP and GIF references up to the catalog limits. PDF, DOCX and image generation are outside this adapter's scope. With `providerOptions.moonshotai.promptCacheOptions: { mode: 'implicit', ttl: '1h' }`, supply the appropriate hourly cache-write rate in `pricing`. Check the provider's retention behavior when refreshing existing cache entries. [Kimi cache documentation](https://platform.kimi.ai/docs/guide/context-caching)
+- **Kimi** uses native Chat Completions, preserves reasoning across turns and sends strict JSON Schema for objects. The adapter caps output at 32,768 tokens and accepts PNG, JPEG, WebP and GIF references up to the catalog limits. PDF, DOCX and image generation are outside this adapter's scope. For one-hour cache writes, K3.1 Pro includes a rate when Kimi reports the split. Supply `cacheWrite1h` for other variants where you have a verified rate. For endpoints that report only a total, supply the appropriate `cacheWrite` override when using a nondefault lifetime. Check the provider's retention behavior when refreshing existing cache entries. [Kimi cache documentation](https://platform.kimi.ai/docs/guide/context-caching)
 
 ### Qwen on Alibaba Cloud Model Studio
 
@@ -245,7 +245,7 @@ For image editing, pass references as `files` with an image MIME type. Image mod
 
 ## Usage and pricing
 
-Results expose `usage`, `usageComplete`, `cost` and `entries`. Cache reads and reported writes are charged separately from uncached input. Reasoning included in output is not charged twice. The estimate can be `known`, `partial` or `unknown`. `estimatedUsd: null` means there is no known subtotal.
+Results expose `usage`, `usageComplete`, `cost` and `entries`. Each language model entry includes the SDK's `responseId` when available. `cacheWriteTokens` is the total, including the subsets reported in `cacheWrite1hTokens` and `cacheWrite12hTokens`. `explicitCachedInputTokens` is part of `cachedInputTokens`. The cost calculation prices each token once, including reasoning already counted in output. The estimate can be `known`, `partial` or `unknown`. `estimatedUsd: null` means there is no known subtotal.
 
 Override prices per client. Rates merge by model and individual field, and zero is valid. `longContext: null` removes a built-in long-context tier. For models with multiple context boundaries, use `contextTiers` with ascending `minimumInputTokens` values. A custom list replaces the set of thresholds and merges rate fields at matching thresholds. Set it to `null` to remove those tiers. Each tier inherits unspecified rates from the standard tier. Token prices use USD per million tokens, and flat image rates use USD per image.
 
@@ -265,9 +265,11 @@ const pricedClient = createLlmClient({
 
 A flat rate covers the corresponding image charge without adding token rates. Match the override to the provider, quality, resolution and region. Review `entries[].cost.appliedPricing` for rate provenance and `entries[].cost.missing` for missing cost components.
 
+For customer billing, store one record per attempt with your own operation and customer IDs, timestamp, model, usage and applied rate snapshot. Retain the SDK response ID for provider support and record pending costs when usage or applicable rates are missing. Reconcile estimates against the provider's cost report at its supported granularity. For a predictable customer charge, meter usage against your own versioned tariff and record provider costs alongside it. [OpenAI Costs API](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs) · [Claude usage and costs](https://platform.claude.com/docs/en/manage-claude/usage-cost-api) · [Google Cloud Billing export](https://cloud.google.com/billing/docs/how-to/export-data-bigquery) · [xAI usage and costs](https://docs.grok.com/developers/rest-api-reference/management/billing)
+
 ## Text model pricing
 
-Standard on-demand rates in USD per million tokens. Snapshot reviewed on **2026-12-10**. A dash means that the package does not apply a rate for that field. Regional premiums, hosted tools, storage and nonstandard service tiers are excluded.
+Standard on-demand rates in USD per million tokens. Snapshot reviewed on **2026-12-11**. A dash means that the package does not apply a rate for that field. Regional premiums, hosted tools, storage and nonstandard service tiers are excluded.
 
 | Provider and models | Input | Output | Cache read | Cache write |
 | --- | ---: | ---: | ---: | ---: |
@@ -303,13 +305,13 @@ Standard on-demand rates in USD per million tokens. Snapshot reviewed on **2026-
 | DeepSeek Flash and V4 Pro | Variable | Variable | Variable | — |
 | Mock | 0 | 0 | 0 | 0 |
 
-Long-context tiers apply per request for applicable OpenAI, Anthropic Haiku 5.5, Gemini 3.1 Pro Preview and xAI models. Inspect `defaultPricing` for exact thresholds and rates. Anthropic and Kimi cache writes use the five-minute rate in the table. OpenAI uses the 30-minute rate. Override the write rate if you use a different retention period. Google routes Gemini 3.7 Flash to 3.8 Flash and 3.5 Flash to 3.6 Flash. On December 15, 2026, Google will start routing Gemini 4 Argon to 4 Carbon. Google documents standard rates of $1.50 input, $7.50 output and $0.15 cached input for Gemini 3.8 and 3.6 Flash from January 1, 2027. Apply a pricing override when using those rates with this snapshot. [Google deprecations](https://aistudio.google.com/docs/deprecations)
+Long-context tiers apply per request for applicable OpenAI, Anthropic Haiku 5.5, Gemini 3.1 Pro Preview and xAI models. Inspect `defaultPricing` for exact thresholds and rates. OpenAI's write rate in the table is for 30 minutes. The 12-hour rate is 2.5 times uncached input. The Anthropic write rate in the table is for five minutes. The one-hour rate is twice uncached input. Both longer rates apply when the provider reports that token split. Kimi uses the reported cache lifetime when available. Google routes Gemini 3.7 Flash to 3.8 Flash and 3.5 Flash to 3.6 Flash. On December 15, 2026, Google will start routing Gemini 4 Argon to 4 Carbon. Google documents standard rates of $1.50 input, $7.50 output and $0.15 cached input for Gemini 3.8 and 3.6 Flash from January 1, 2027. Apply a pricing override when using those rates with this snapshot. [Google deprecations](https://aistudio.google.com/docs/deprecations)
 
 DeepSeek requires an explicit price override. Flash costs $0.15 / $0.60 / $0.003 per million input / output / cache-read tokens off-peak and $0.30 / $1.20 / $0.006 at peak. V4 Pro costs $0.66 / $1.98 / $0.022 off-peak and $1.32 / $3.96 / $0.044 at peak. Peak hours are 01:00–04:00 and 06:00–10:00 UTC on weekdays, excluding Chinese public holidays.
 
 Official pricing: [OpenAI](https://developers.openai.com/api/docs/pricing), [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), [Google](https://aistudio.google.com/docs/pricing), [xAI](https://docs.x.ai/developers/pricing), [DeepSeek](https://api-docs.deepseek.com/quick_start/pricing/) and [Kimi](https://platform.kimi.ai/docs/pricing/chat).
 
-**Qwen on Alibaba Cloud Model Studio.** The December 10, 2026 snapshot uses standard Singapore pay-as-you-go rates where verified. Qwen4 Max is $1.50 input and $4.50 output, Qwen3.8 Max is $2 and $6, and Qwen3.8 Flash and Omni Flash are $0.15 input, $0.47 output and $0.016 cache read per million tokens. Flash explicit cache creation is $0.20. Qwen4 35B A3B is $0.06 input, $0.36 output, $0.003 cache read and $0.075 for five-minute cache writes. Override the latter to $0.12 for one-hour retention. Qwen3.7 Plus starts at $0.40 input and $1.60 output. Flash, Plus, VL and Coder tiers vary by model and input count. Cache writes, console-only cache discounts, modality-dependent rates and Token Plan credits can require pricing overrides. The known subtotal is retained when a rate is unavailable. [Model Studio prices](https://www.alibabacloud.com/help/en/model-studio/model-pricing) · [Cache billing](https://www.alibabacloud.com/help/en/model-studio/context-cache)
+**Qwen on Alibaba Cloud Model Studio.** The December 11, 2026 snapshot uses standard Singapore pay-as-you-go rates where verified. Qwen4 Max is $1.50 input and $4.50 output, Qwen3.8 Max is $2 and $6, and Qwen3.8 Flash and Omni Flash are $0.15 input, $0.47 output and $0.016 cache read per million tokens. Qwen3.8 Max implicit cache reads are $0.25, explicit reads are $0.17 and explicit writes are $2.50. Flash explicit cache creation is $0.20. Qwen4 35B A3B is $0.06 input, $0.36 output, $0.003 cache read, $0.075 for five-minute cache writes and $0.12 for one-hour writes. Qwen3.7 Plus starts at $0.40 input and $1.60 output. Flash, Plus, VL and Coder tiers vary by model and input count. Cache writes, console-only cache discounts, modality-dependent rates and Token Plan credits can require pricing overrides. The known subtotal is retained when a rate is unavailable. [Model Studio prices](https://www.alibabacloud.com/help/en/model-studio/model-pricing) · [Cache billing](https://www.alibabacloud.com/help/en/model-studio/context-cache)
 
 ## Image pricing
 
@@ -318,7 +320,8 @@ Official pricing: [OpenAI](https://developers.openai.com/api/docs/pricing), [Ant
 | Grok Imagine Image | $0.02 per generated image and $0.002 per input image |
 | Grok Imagine Image 2.0 | At 1K / 1.5K / 2K, $0.04 / $0.05 / $0.06 for low and $0.06 / $0.07 / $0.08 for medium. Input images cost $0.01 each. |
 | Grok Imagine Image Quality alias | Image 2.0 low-quality rates apply. |
-| OpenAI GPT Image and Google Nano Banana / Gemini image models | No flat rate is inferred from token, quality or resolution tiers. Use an explicit override where applicable. |
+| OpenAI GPT Image | $5 per million text input tokens, $8 per million image input tokens and $30 per million image output tokens on the direct Images API. |
+| Google Nano Banana / Gemini image models | Separate text and image token rates where the provider reports modality usage. See `defaultPricing`. |
 | Mock | $0 |
 
 For xAI Image 2.0, `quality: "auto"` can make the generated image cost unknown while retaining the known input image subtotal. The retired `grok-imagine-image-quality` alias is retained for compatibility. [xAI migration notice](https://docs.x.ai/developers/migration/imagine-image-quality-nov-2)

@@ -21,7 +21,22 @@ describe('pricing', () => {
     [LanguageModel.Gemini4Argon, 500_000, 4, 20, 0.2, undefined],
   ] as const)('uses documented rates for %s at %i input tokens', (model, inputTokens, input, output, cachedInput, cacheWrite) => {
     const cost = calculateCost(resolvePricing(defaultPricing).get(model), { ...usage, inputTokens });
-    expect(cost.appliedPricing.rates).toEqual({ input, output, cachedInput, ...(cacheWrite !== undefined ? { cacheWrite } : {}) });
+    expect(cost.appliedPricing.rates).toMatchObject({ input, output, cachedInput, ...(cacheWrite !== undefined ? { cacheWrite } : {}) });
+    if (cacheWrite === undefined) expect(cost.appliedPricing.rates.cacheWrite).toBeUndefined();
+  });
+  it('applies the long-context cache retention tier and records its override', () => {
+    const model = LanguageModel.GPT62Sol;
+    const pricing = resolvePricing(defaultPricing, { [model]: { longContext: { rates: { cacheWrite12h: 0 } } } }).get(model);
+    const cost = calculateCost(pricing, { ...usage, cacheWrite12hTokens: 25_000 });
+    expect(cost.status).toBe('known');
+    expect(cost.estimatedUsd).toBeCloseTo(4.715);
+    expect(cost.appliedPricing).toMatchObject({ context: 'long', rates: { cacheWrite: 5, cacheWrite12h: 0 }, origins: { cacheWrite: 'internal', cacheWrite12h: 'custom' } });
+  });
+  it('keeps the known subtotal when a longer retention rate is absent', () => {
+    const pricing = resolvePricing({ [id]: { rates: { input: 2, output: 10, cachedInput: 0.2, cacheWrite: 2.5 } } }).get(id);
+    const cost = calculateCost(pricing, { ...usage, cacheWrite1hTokens: 25_000 });
+    expect(cost.estimatedUsd).toBeCloseTo(2.6275);
+    expect(cost).toMatchObject({ status: 'partial', missing: ['cacheWrite1h'] });
   });
   it('separates normal input, read/write cache and output without charging reasoning twice', () => {
     const result = calculateCost(resolvePricing(defaultPricing).get(id), usage);

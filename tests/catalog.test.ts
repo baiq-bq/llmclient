@@ -16,10 +16,10 @@ describe('verified catalog transport compatibility', () => {
     for (const adapter of adapters) {
       expect(Object.keys(adapter.models!).map(id => `${adapter.id}:${id}`).sort()).toEqual(Object.keys(modelCatalog).filter(id => id.startsWith(`${adapter.id}:`)).sort());
     }
-    for (const model of Object.keys(modelCatalog)) expect(defaultPricing[model as keyof typeof defaultPricing]).toHaveProperty('version', '2026-12-10');
+    for (const model of Object.keys(modelCatalog)) expect(defaultPricing[model as keyof typeof defaultPricing]).toHaveProperty('version', '2026-12-11');
   });
   it('uses current rates for the latest Anthropic and Gemini models', () => {
-    expect(defaultPricing[LanguageModel.ClaudeFable52]!.rates).toEqual({ input: 8, output: 40, cachedInput: 0.2, cacheWrite: 10 });
+    expect(defaultPricing[LanguageModel.ClaudeFable52]!.rates).toEqual({ input: 8, output: 40, cachedInput: 0.2, cacheWrite: 10, cacheWrite1h: 16 });
     expect(defaultPricing[LanguageModel.ClaudeMythos52]!.rates).toEqual(defaultPricing[LanguageModel.ClaudeFable52]!.rates);
     expect(defaultPricing[LanguageModel.ClaudeSonnet55]!.rates.cachedInput).toBe(0.1);
     expect(defaultPricing[LanguageModel.Gemini4Neon]!.rates).toEqual({ input: 3, output: 15, cachedInput: 0.15 });

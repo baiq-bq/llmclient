@@ -1,13 +1,37 @@
-import { generateImage, NoImageGeneratedError } from 'ai';
+import { generateImage, NoImageGeneratedError, type GenerateImageCall } from 'ai';
 import { z } from 'zod';
 import { xaiImageRates } from './catalog.js';
 import { Ledger } from './accounting.js';
 import { Budget, classify } from './execution.js';
 import { LlmError } from './errors.js';
 import { fileReasons, validateFiles } from './validation.js';
-import type { ImageModelDefinition, ImageRequest, ImageResult, ModelId, ProviderAdapter, RetryPolicy } from './types.js';
+import type { ImageModelDefinition, ImageRequest, ImageResult, ModelId, ProviderAdapter, RetryPolicy, Usage } from './types.js';
 import type { ResolvedPricing } from './pricing.js';
+import { tokenCount } from './providers/embedding-http.js';
 const mockPng = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+
+const googleImageDetails = z.object({ usageMetadata: z.object({
+  candidatesTokensDetails: z.array(z.object({ modality: z.string(), tokenCount })),
+}) });
+const openaiImageDetails = z.object({ images: z.tuple([z.object({ imageTokens: tokenCount.optional(), textTokens: tokenCount.optional() })]) });
+
+function imageUsage(provider: string, call: GenerateImageCall, inputImages: number): Usage {
+  const { inputTokens, outputTokens, totalTokens } = call.usage ?? {};
+  const usage: Usage = { inputTokens, outputTokens, totalTokens, images: call.images.length, inputImages };
+  if (provider === 'openai') {
+    const details = openaiImageDetails.safeParse(call.providerMetadata?.openai).data?.images[0];
+    return { ...usage, imageOutputTokens: outputTokens, imageInputTokens: details?.imageTokens ??
+      (inputImages === 0 ? 0 : inputTokens !== undefined && details?.textTokens !== undefined ? inputTokens - details.textTokens : undefined) };
+  }
+  if (provider === 'google') {
+    const details = googleImageDetails.safeParse(call.providerMetadata?.google).data?.usageMetadata.candidatesTokensDetails;
+    const imageTokens = details?.filter(item => item.modality === 'IMAGE');
+    return { ...usage, imageOutputTokens: imageTokens?.length
+      ? imageTokens.reduce((sum, item) => sum + item.tokenCount, 0) : outputTokens === 0 ? 0 : undefined };
+  }
+  return usage;
+}
+
 export async function executeImages(input: ImageRequest<ModelId | 'mock'>, config: { providers: Map<string, ProviderAdapter>; models: Map<ModelId, ImageModelDefinition>; pricing: Map<ModelId, ResolvedPricing>; retries: RetryPolicy; fetch?: typeof fetch }): Promise<ImageResult> {
   if (!z.object({ model: z.string().regex(/^(mock|[^:]+:.+)$/), prompt: z.string().min(1), n: z.number().int().min(1).max(100).optional(), timeoutMs: z.number().int().positive().max(2_147_483_647).optional(), size: z.string().regex(/^\d+x\d+$/).optional(), aspectRatio: z.string().regex(/^\d+:\d+$/).optional(), seed: z.number().int().optional() }).strict().safeParse(Object.fromEntries(Object.entries(input).filter(([k]) => !['files', 'signal', 'providerOptions'].includes(k)))).success) throw new LlmError('INVALID_REQUEST');
   validateFiles(input.files ?? []);
@@ -57,13 +81,17 @@ export async function executeImages(input: ImageRequest<ModelId | 'mock'>, confi
             n: 1, maxImagesPerCall: 1, size: input.size, aspectRatio: input.aspectRatio, seed: input.seed,
             providerOptions: providerId === 'xai' ? { ...input.providerOptions, xai: { resolution: '1k', quality: 'low', ...input.providerOptions?.xai } } : input.providerOptions, maxRetries: 0, abortSignal: budget.signal,
           }));
-          ledger.record({ images: generated.images.length, inputImages: input.files?.length ?? 0, inputTokens: generated.usage.inputTokens, outputTokens: generated.usage.outputTokens, totalTokens: generated.usage.totalTokens });
+          ledger.record(imageUsage(providerId, generated.calls[0]!, input.files?.length ?? 0));
           images.push(...generated.images.map(i => ({ bytes: i.uint8Array, mediaType: i.mediaType })));
           break;
         } catch (error) {
           if (NoImageGeneratedError.isInstance(error) && error.calls?.length) {
-            const usage = error.calls[0]!.usage;
-            ledger.record({ inputTokens: usage?.inputTokens, outputTokens: usage?.outputTokens, totalTokens: usage?.totalTokens });
+            const call = error.calls[0]!;
+            if (imagePricing?.entry.rates.imageOutput !== undefined && imagePricing.entry.rates.image === undefined && imagePricing.entry.rates.inputImage === undefined) {
+              ledger.record(imageUsage(providerId, call, input.files?.length ?? 0));
+            } else {
+              ledger.record({ ...call.usage });
+            }
           }
           const failure = classify(error, budget);
           if (!failure.retryable || retry >= config.retries.maxRetries || images.length) throw failure;

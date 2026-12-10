@@ -54,24 +54,27 @@ function add(
     };
     qwenPriceDefinitions[`qwen:${id}`] = {
       rates, ...(tiers?.length === 1 ? { longContext: tiers[0] } : tiers ? { contextTiers: tiers } : {}),
-      source: pricingSource, version: '2026-12-10', cachedInputFallback: false,
+      source: pricingSource, version: '2026-12-11', cachedInputFallback: false,
     };
   }
 }
 
 const qwen4OpenSource = 'https://www.alibabacloud.com/help/en/model-studio/qwen4-35b-a3b';
-add(['qwen4-35b-a3b'], qwen4, { ...standard(0.06, 0.36, 0.003), cacheWrite: 0.075 }, {
+add(['qwen4-35b-a3b'], qwen4, { ...standard(0.06, 0.36, 0.003), cachedInputExplicit: 0.003, cacheWrite: 0.075, cacheWrite1h: 0.12 }, {
   source: qwen4OpenSource, pricingSource: qwen4OpenSource,
 });
 add(['qwen4-max'], qwen4, standard(1.5, 4.5), { source: qwen4Source, pricingSource: qwen4Source });
 add(['qwen4-max-preview', 'qwen4.0-max-preview'], qwen4Preview, {}, {
   source: previewSource, pricingSource: previewSource, status: 'deprecated', retirementDate: '2026-11-25',
 });
-add(['qwen3.8-max', 'qwen3.8-max-0902', 'qwen3.8-max-2026-09-02'], modernVision, standard(2, 6), {
+add(['qwen3.8-max', 'qwen3.8-max-0902', 'qwen3.8-max-2026-09-02'], modernVision, {
+  ...standard(2, 6, 0.25), cachedInputExplicit: 0.17, cacheWrite: 2.5,
+}, {
   source: 'https://www.alibabacloud.com/help/en/model-studio/qwen3-8-max',
+  pricingSource: 'https://www.alibabacloud.com/help/en/model-studio/qwen3-8-max',
 });
 const flash38Source = 'https://docs.modelstudio.console.alibabacloud.com/en/model-studio/qwen3-8-flash';
-add(['qwen3.8-flash'], modernVision, { ...standard(0.15, 0.47, 0.016), cacheWrite: 0.20 }, {
+add(['qwen3.8-flash'], modernVision, { ...standard(0.15, 0.47, 0.016), cachedInputExplicit: 0.016, cacheWrite: 0.20 }, {
   source: flash38Source, pricingSource: flash38Source,
 });
 add(['qwen3.8-2.4t-a95b'], { ...modernVision, reasoning: budget(262_144, { efforts }) }, standard(2, 6));

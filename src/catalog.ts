@@ -9,7 +9,7 @@ const common = { images: true, files: fileCaps([...imageTypes, ...documents]), s
 const xaiImages = ['image/png', 'image/jpeg'];
 const effort: ModelCapabilities = { ...common, maxOutputTokens: 128_000, reasoning: { mode: 'effort', efforts: ['low', 'medium', 'high'] } };
 const adaptive: ModelCapabilities = { ...common, maxOutputTokens: 128_000, reasoning: { mode: 'adaptive', efforts: ['none', 'low', 'medium', 'high'] } };
-/** Conservative supported subset, updated 2026-12-10. Additional models can be registered per client. */
+/** Conservative supported subset, updated 2026-12-11. Additional models can be registered per client. */
 const languageDefinitions: Record<ModelId, ModelDefinition> = {
   'openai:gpt-6-astra': { capabilities: { ...effort, files: fileCaps([...imageTypes, ...documents, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/msword', 'text/plain', 'text/markdown', 'application/json', 'text/html', 'application/rtf', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'], 20 * 1024 * 1024) }, source: 'https://developers.openai.com/api/docs/models/gpt-6-astra' },
   'anthropic:claude-sonnet-5': { capabilities: adaptive, source: 'https://platform.claude.com/docs/en/models/overview' },
@@ -79,7 +79,7 @@ for (const name of ['kimi-k3.1-pro', 'kimi-k3.1-pro-highspeed', 'kimi-k3']) lang
   source: 'https://platform.kimi.ai/docs/models',
 };
 export const modelCatalog: Readonly<Record<ModelId, ModelDefinition>> = deepFreeze({ ...languageDefinitions, ...qwenModelDefinitions });
-export const pricingVersion = '2026-12-10';
+export const pricingVersion = '2026-12-11';
 const openaiSource = 'https://developers.openai.com/api/docs/pricing';
 export const xaiImageRates: Readonly<Record<'low' | 'medium', Readonly<Record<string, number>>>> = Object.freeze({
   low: Object.freeze({ '1k': 0.04, '1.5k': 0.05, '2k': 0.06 }),
@@ -88,20 +88,34 @@ export const xaiImageRates: Readonly<Record<'low' | 'medium', Readonly<Record<st
 const anthropicSource = 'https://platform.claude.com/docs/en/about-claude/pricing';
 /** Standard/global/on-demand text and image token rates; excludes storage, hosted tools, tax and nonstandard service tiers. */
 const priceDefinitions: Record<ModelId, PricingEntry> = {
-  'openai:gpt-6-astra': { rates: { input: 10, output: 50, cachedInput: 1, cacheWrite: 12.5 }, longContext: { minimumInputTokens: 272_001, rates: { input: 20, output: 75, cachedInput: 2, cacheWrite: 25 } }, source: openaiSource, version: pricingVersion },
-  'anthropic:claude-sonnet-5': { rates: { input: 2, output: 10, cachedInput: 0.2, cacheWrite: 2.5 }, source: anthropicSource, version: pricingVersion },
-  'anthropic:claude-opus-5': { rates: { input: 5, output: 25, cachedInput: 0.5, cacheWrite: 6.25 }, source: anthropicSource, version: pricingVersion },
-  'anthropic:claude-haiku-4-5-20251001': { rates: { input: 1, output: 5, cachedInput: 0.1, cacheWrite: 1.25 }, source: anthropicSource, version: pricingVersion },
   'google:gemini-3.8-flash': { rates: { input: 0.75, output: 3.75, cachedInput: 0.075 }, source: 'https://ai.google.dev/gemini-api/docs/pricing', version: pricingVersion },
   'xai:grok-imagine-image-2.0': { rates: { image: xaiImageRates.low['1k'], inputImage: 0.01 }, source: 'https://docs.x.ai/developers/models/grok-imagine-image-2.0', version: pricingVersion },
   'xai:grok-4.6': { rates: { input: 2, output: 6, cachedInput: 0.5 }, longContext: { minimumInputTokens: 200_000, rates: { input: 4, output: 12, cachedInput: 1 } }, source: 'https://docs.x.ai/developers/pricing', version: pricingVersion },
 };
 const entry = (source: string, input: number, output: number, cachedInput: number, cacheWrite?: number): PricingEntry => ({ rates: { input, output, cachedInput, ...(cacheWrite !== undefined ? { cacheWrite } : {}) }, source, version: pricingVersion });
-for (const [name, input, output, cached] of [['gpt-6.2-astra', 8, 40, 0.4], ['gpt-6.2-sol', 2, 10, 0.1], ['gpt-6.1-sol', 2, 10, 0.1], ['gpt-6.1-terra', 1, 5, 0.05], ['gpt-6-luna', 0.1, 0.5, 0.01]] as const) priceDefinitions[`openai:${name}`] = { ...entry(openaiSource, input, output, cached, input * 1.25), longContext: { minimumInputTokens: 272_001, rates: { input: input * 2, output: output * 1.5, cachedInput: cached * 2, cacheWrite: input * 2.5 } } };
-for (const [name, input, output, cached] of [['claude-fable-5-2', 8, 40, 0.2], ['claude-mythos-5-2', 8, 40, 0.2], ['claude-fable-5-1', 10, 50, 0.25], ['claude-mythos-5-1', 10, 50, 0.25], ['claude-opus-5-5', 4, 20, 0.2], ['claude-sonnet-5-5', 2, 10, 0.1]] as const) priceDefinitions[`anthropic:${name}`] = entry(anthropicSource, input, output, cached, input * 1.25);
+for (const [name, input, output, cached] of [
+  ['gpt-6.2-astra', 8, 40, 0.4], ['gpt-6.2-sol', 2, 10, 0.1], ['gpt-6-astra', 10, 50, 1],
+  ['gpt-6.1-sol', 2, 10, 0.1], ['gpt-6.1-terra', 1, 5, 0.05], ['gpt-6-luna', 0.1, 0.5, 0.01],
+] as const) priceDefinitions[`openai:${name}`] = {
+  rates: { input, output, cachedInput: cached, cacheWrite: input * 1.25, cacheWrite12h: input * 2.5 },
+  longContext: { minimumInputTokens: 272_001, rates: {
+    input: input * 2, output: output * 1.5, cachedInput: cached * 2, cacheWrite: input * 2.5, cacheWrite12h: input * 5,
+  } },
+  source: openaiSource, version: pricingVersion,
+};
+for (const [name, input, output, cached] of [
+  ['claude-fable-5-2', 8, 40, 0.2], ['claude-mythos-5-2', 8, 40, 0.2],
+  ['claude-fable-5-1', 10, 50, 0.25], ['claude-mythos-5-1', 10, 50, 0.25],
+  ['claude-opus-5-5', 4, 20, 0.2], ['claude-sonnet-5-5', 2, 10, 0.1], ['claude-sonnet-5', 2, 10, 0.2],
+  ['claude-opus-5', 5, 25, 0.5], ['claude-haiku-4-5-20251001', 1, 5, 0.1],
+] as const) priceDefinitions[`anthropic:${name}`] = {
+  rates: { input, output, cachedInput: cached, cacheWrite: input * 1.25, cacheWrite1h: input * 2 },
+  source: anthropicSource, version: pricingVersion,
+};
 priceDefinitions['anthropic:claude-haiku-5-5'] = {
-  ...entry('https://platform.claude.com/docs/en/models/haiku-5-5/overview', 0.1, 0.5, 0.01, 0.125),
-  longContext: { minimumInputTokens: 100_001, rates: { input: 0.5, output: 2.5, cachedInput: 0.05, cacheWrite: 0.625 } },
+  rates: { input: 0.1, output: 0.5, cachedInput: 0.01, cacheWrite: 0.125, cacheWrite1h: 0.2 },
+  longContext: { minimumInputTokens: 100_001, rates: { input: 0.5, output: 2.5, cachedInput: 0.05, cacheWrite: 0.625, cacheWrite1h: 1 } },
+  source: anthropicSource, version: pricingVersion,
 };
 // DeepSeek prices depend on peak/off-peak hours and Chinese public holidays.
 // Require explicit pricing rather than applying one rate to every request.
@@ -120,10 +134,11 @@ const xaiSource = 'https://docs.x.ai/developers/pricing';
 for (const [name, input, output, cached] of [['grok-4.7', 2, 6, 0.5], ['grok-4.5', 2, 6, 0.3], ['grok-4.3', 1.25, 2.5, 0.2], ['grok-build-0.1', 1, 2, 0.2], ['grok-4.20-0309-reasoning', 1.25, 2.5, 0.2], ['grok-4.20-0309-non-reasoning', 1.25, 2.5, 0.2]] as const) priceDefinitions[`xai:${name}`] = { ...entry(xaiSource, input, output, cached), longContext: { minimumInputTokens: 200_000, rates: { input: input * 2, output: output * 2, cachedInput: cached * 2 } } };
 priceDefinitions['xai:grok-imagine-image'] = { rates: { image: 0.02, inputImage: 0.002 }, source: xaiSource, version: pricingVersion };
 priceDefinitions['xai:grok-imagine-image-quality'] = { rates: { image: xaiImageRates.low['1k'], inputImage: 0.01 }, source: 'https://docs.x.ai/developers/migration/imagine-image-quality-nov-2', version: pricingVersion };
-// K3 cacheWrite uses the default 5m TTL. A 1h TTL requires an explicit rate override.
+// The cache write rate without a retention suffix is for five minutes.
 for (const [name, input, output, cached, write] of [
   ['kimi-k3.1-pro', 2, 10, 0.2, 2], ['kimi-k3.1-pro-highspeed', 4, 20, 0.2, 4], ['kimi-k3', 3, 15, 0.3, 3],
 ] as const) priceDefinitions[`kimi:${name}`] = entry('https://platform.kimi.ai/docs/pricing/chat', input, output, cached, write);
+priceDefinitions['kimi:kimi-k3.1-pro']!.rates.cacheWrite1h = 4;
 function deepFreeze<T extends object>(obj: T): T {
   for (const child of Object.values(obj)) if (child && typeof child === 'object') deepFreeze(child);
   return Object.freeze(obj);
@@ -144,6 +159,19 @@ for (const name of ['gemini-nano-banana-2.1', 'gemini-nano-banana-3']) imageDefi
 for (const name of ['grok-imagine-image', 'grok-imagine-image-quality']) imageDefinitions[`xai:${name}`] = { ...imageDefinitions['xai:grok-imagine-image-2.0']!, source: xaiSource };
 for (const name of ['gemini-3.1-flash-lite-image', 'gemini-3-pro-image']) imageDefinitions[`google:${name}`]!.aspectRatios = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'];
 export const imageModelCatalog: Readonly<Record<ModelId, ImageModelDefinition>> = deepFreeze(imageDefinitions);
+
+for (const id of Object.keys(imageDefinitions).filter(id => id.startsWith('openai:'))) {
+  priceDefinitions[id as ModelId] = {
+    rates: { input: 5, imageInput: 8, imageOutput: 30 }, source: openaiSource, version: pricingVersion,
+  };
+}
+for (const [name, input, output, imageOutput] of [
+  ['gemini-nano-banana-3', 1.5, 7.5, 30], ['gemini-nano-banana-2.1', 1.5, 7.5, 30],
+  ['gemini-3.1-flash-image', 0.5, 3, 60],
+  ['gemini-3.1-flash-lite-image', 0.25, 1.5, 30], ['gemini-3-pro-image', 2, 12, 120],
+] as const) {
+  priceDefinitions[`google:${name}`] = { rates: { input, output, imageOutput }, source: googleSource, version: pricingVersion };
+}
 
 const embeddingPricingVersion = '2026-11-23';
 const voyageTextSource = 'https://docs.voyageai.com/docs/embeddings';

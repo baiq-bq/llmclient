@@ -8,7 +8,7 @@ description: Integrate or troubleshoot @baiq-bq/llmclient in a Node.js backend. 
 - Use Node.js 24 or newer. Install only the SDK for each provider the application imports. See [models and adapters](references/models.md) and the [installation commands](https://github.com/baiq-bq/llmclient#install-and-run) for npm, pnpm, Yarn and Bun.
 - Select a `LanguageModel` for text, structured output and streaming, or an `ImageModel` for image generation and editing. Check `client.listModels()` for capabilities and configuration. Use `EmbeddingModel` and `client.listEmbeddingModels()` for text embeddings. Provider access still depends on the account.
 - Pass provider credentials explicitly from the application's secret configuration. Use `mock` for examples and tests that do not require a live provider.
-- Preserve `usage`, `cost` and `entries` separately from visible output. A partial amount is a subtotal, and an unknown amount is not zero.
+- Preserve `usage`, `cost` and `entries` separately from visible output. A partial amount is a subtotal. For an auditable charge, store the per-attempt breakdown and applied pricing alongside your own operation ID. Use the provider's billing report to reconcile spending.
 
 ## Start offline
 

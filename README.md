@@ -247,6 +247,8 @@ For image editing, pass references as `files` with an image MIME type. Image mod
 
 Results expose `usage`, `usageComplete`, `cost` and `entries`. Each language model entry includes the SDK's `responseId` when available. `cacheWriteTokens` is the total, including the subsets reported in `cacheWrite1hTokens` and `cacheWrite12hTokens`. `explicitCachedInputTokens` is part of `cachedInputTokens`. The cost calculation prices each token once, including reasoning already counted in output. The estimate can be `known`, `partial` or `unknown`. `estimatedUsd: null` means there is no known subtotal.
 
+xAI returns the amount it charged for each inference request, including applicable discounts and server-side tools. llmclient exposes it as the integer `cost.billedUsdTicks`, in units of 0.0000000001 USD. The result includes a billed total when all its attempts report a billed amount. `estimatedUsd` uses that charge in place of the catalog estimate when the caller has no applicable custom rates. [xAI cost tracking](https://docs.grok.com/developers/cost-tracking)
+
 Override prices per client. Rates merge by model and individual field, and zero is valid. `longContext: null` removes a built-in long-context tier. For models with multiple context boundaries, use `contextTiers` with ascending `minimumInputTokens` values. A custom list replaces the set of thresholds and merges rate fields at matching thresholds. Set it to `null` to remove those tiers. Each tier inherits unspecified rates from the standard tier. Token prices use USD per million tokens, and flat image rates use USD per image.
 
 ```ts
@@ -324,7 +326,7 @@ Official pricing: [OpenAI](https://developers.openai.com/api/docs/pricing), [Ant
 | Google Nano Banana / Gemini image models | Separate text and image token rates where the provider reports modality usage. See `defaultPricing`. |
 | Mock | $0 |
 
-For xAI Image 2.0, `quality: "auto"` can make the generated image cost unknown while retaining the known input image subtotal. The retired `grok-imagine-image-quality` alias is retained for compatibility. [xAI migration notice](https://docs.x.ai/developers/migration/imagine-image-quality-nov-2)
+For xAI Image 2.0, the provider-reported charge covers `quality: "auto"`. If the response lacks a charge, the estimate can retain just the input image subtotal. The retired `grok-imagine-image-quality` alias is retained for compatibility. [xAI migration notice](https://docs.x.ai/developers/migration/imagine-image-quality-nov-2)
 
 Google Nano Banana 3 is available as `ImageModel.GeminiNanoBanana3`. Standard image output costs $30 per million image tokens, with published examples of $0.0336 at 1K, $0.0504 at 2K, $0.113 at 4K and $0.3402 at 8K. Google bills input and text output separately. [Nano Banana 3 pricing](https://aistudio.google.com/docs/pricing#gemini-nano-banana-3)
 

@@ -18,6 +18,43 @@ function response(model: BuiltinLanguageModel, text: string, kind: 'valid' | 'le
   return { id: 'response-1', created_at: 1, object: 'response', model: model.slice(model.indexOf(':') + 1), status: kind === 'valid' ? 'completed' : 'incomplete', ...(kind === 'valid' ? {} : { incomplete_details: { reason: kind === 'length' ? 'max_output_tokens' : 'content_filter' } }), output: [{ type: 'message', id: 'message-1', status: 'completed', role: 'assistant', content: [{ type: 'output_text', text, annotations: [] }] }], usage: { input_tokens: 100, output_tokens: 30, total_tokens: 130, input_tokens_details: { cached_tokens: 10, cache_write_tokens: 0 }, output_tokens_details: { reasoning_tokens: 10 } } };
 }
 describe('real SDK adapters using simulated HTTP', () => {
+  it('uses the exact xAI charge and preserves zero as a billed amount', async () => {
+    const model = LanguageModel.Grok47;
+    for (const ticks of [0, 37_756_001]) {
+      const payload = { ...response(model, 'hello'), usage: {
+        ...response(model, 'hello').usage, cost_in_usd_ticks: ticks,
+      } };
+      const result = await client(async () => Response.json(payload)).generate({ model, messages });
+      expect(result.cost).toMatchObject({ status: 'known', estimatedUsd: ticks / 1e10, billedUsdTicks: ticks });
+      expect(result.entries[0]!.cost).toMatchObject({ billedUsdTicks: ticks, missing: [] });
+    }
+  });
+  it('records the final xAI charge on a streamed response', async () => {
+    const model = LanguageModel.Grok47;
+    const payload = { ...response(model, 'hello'), usage: {
+      input_tokens: 100, output_tokens: 30, cost_in_usd_ticks: 81_234_567,
+    } };
+    const send = async () => new Response(`data: ${JSON.stringify({ type: 'response.completed', response: payload })}\n\n`, {
+      headers: { 'content-type': 'text/event-stream' },
+    });
+    const streamed = client(send).stream({ model, messages });
+    for await (const event of streamed.events) expect(event.type).toBeDefined();
+    const result = await streamed.result;
+    expect(result.cost).toMatchObject({ status: 'known', billedUsdTicks: 81_234_567, estimatedUsd: 0.0081234567 });
+  });
+  it('keeps the xAI charge available when the caller uses a custom tariff', async () => {
+    const model = LanguageModel.Grok47;
+    const ticks = 37_756_001;
+    const payload = { ...response(model, 'hello'), usage: {
+      input_tokens: 100, output_tokens: 30, input_tokens_details: { cached_tokens: 10 }, cost_in_usd_ticks: ticks,
+    } };
+    const priced = createLlmClient({ providers: [xaiAdapter({ apiKey: 'synthetic' })],
+      fetch: async () => Response.json(payload), pricing: { [model]: { rates: { output: 0 } } } });
+    const result = await priced.generate({ model, messages });
+    expect(result.cost.status).toBe('known');
+    expect(result.cost.billedUsdTicks).toBe(ticks);
+    expect(result.cost.estimatedUsd).toBeCloseTo((90 * 2 + 10 * 0.5) / 1e6, 12);
+  });
   it.each([
     [{ cached_tokens: 10 }, 0, 0, 0.000481],
     [{ cached_tokens: 10, cache_write_tokens: 20 }, 20, 0, 0.000491],

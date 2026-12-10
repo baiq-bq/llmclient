@@ -41,6 +41,8 @@ export interface ProviderAdapter extends Partial<Pick<EmbeddingProviderAdapter, 
   resolveModel(modelId: string, context: AdapterContext): LanguageModel;
   resolveOptions?(modelId: string, reasoning: Reasoning | undefined, capabilities: ModelCapabilities, operation: { structuredOutput: boolean; streaming: boolean }): ProviderOptions;
   normalizeUsage?(usage: LanguageModelUsage, providerMetadata?: Readonly<Record<string, unknown>>): Usage;
+  /** Total amount charged by the provider for one invocation, in 10^-10 USD. */
+  readBilledUsdTicks?(providerMetadata?: Readonly<Record<string, unknown>>, usage?: LanguageModelUsage): number | undefined;
 }
 export interface Rates {
   input?: number;
@@ -109,6 +111,8 @@ export interface Cost {
   status: 'known' | 'partial' | 'unknown';
   /** Known subtotal. Null means that no billable component is known. */
   estimatedUsd: number | null;
+  /** Provider-reported amount in 10^-10 USD, when supplied. */
+  billedUsdTicks?: number;
   missing: string[];
   appliedPricing: AppliedPricing;
 }
@@ -141,7 +145,7 @@ export interface Accounting {
   attemptCount: number;
   usage: Usage;
   usageComplete: boolean;
-  cost: { currency: 'USD'; status: Cost['status']; estimatedUsd: number | null };
+  cost: Pick<Cost, 'currency' | 'status' | 'estimatedUsd' | 'billedUsdTicks'>;
   entries: AccountingEntry[];
 }
 export interface RetryPolicy {

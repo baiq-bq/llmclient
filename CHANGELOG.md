@@ -2,6 +2,10 @@
 
 The [GitHub releases](https://github.com/baiq-bq/llmclient/releases) include version-specific notes and verification details.
 
+## 0.8.1
+
+- Record exact xAI charges for Responses and image generation, including streaming and automatic image quality. Preserve caller-supplied rate estimates alongside the billed amount.
+
 ## 0.8.0
 
 - Price reported cache-write lifetimes for OpenAI, Anthropic, Kimi and Qwen. Track explicit Qwen cache reads and their published rates where available.

@@ -14,7 +14,11 @@ describe('pricing', () => {
     [LanguageModel.GPT61Terra, 272_001, 2, 7.5, 0.1, 2.5],
     [LanguageModel.ClaudeHaiku55, 100_000, 0.1, 0.5, 0.01, 0.125],
     [LanguageModel.ClaudeHaiku55, 100_001, 0.5, 2.5, 0.05, 0.625],
-    [LanguageModel.Gemini4Argon, 500_000, 2, 10, 0.1, undefined],
+    [LanguageModel.Qwen4_35BA3B, 500_000, 0.06, 0.36, 0.003, 0.075],
+    [LanguageModel.Qwen38Flash, 500_000, 0.15, 0.47, 0.016, 0.20],
+    [LanguageModel.Qwen38OmniFlash, 500_000, 0.15, 0.47, 0.016, undefined],
+    [LanguageModel.Gemini35Flash, 500_000, 0.75, 3.75, 0.075, undefined],
+    [LanguageModel.Gemini4Argon, 500_000, 4, 20, 0.2, undefined],
   ] as const)('uses documented rates for %s at %i input tokens', (model, inputTokens, input, output, cachedInput, cacheWrite) => {
     const cost = calculateCost(resolvePricing(defaultPricing).get(model), { ...usage, inputTokens });
     expect(cost.appliedPricing.rates).toEqual({ input, output, cachedInput, ...(cacheWrite !== undefined ? { cacheWrite } : {}) });

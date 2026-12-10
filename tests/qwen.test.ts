@@ -80,6 +80,7 @@ describe('Alibaba Qwen adapter', () => {
 
   it.each([
     [LanguageModel.Qwen4Max, 'medium', 4_096, 8_192],
+    [LanguageModel.Qwen4_35BA3B, 'medium', 4_096, 8_192],
     [LanguageModel.Qwen4Max, 'high', 16_384, 20_480],
     [LanguageModel.Qwen38Max, 'high', 16_384, 4_096],
     [LanguageModel.Qwen38Flash, 'medium', 4_096, 4_096],

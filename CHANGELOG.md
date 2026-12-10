@@ -1,0 +1,45 @@
+# Changelog
+
+The [GitHub releases](https://github.com/baiq-bq/llmclient/releases) include version-specific notes and verification details.
+
+## 0.7.0
+
+- Add Qwen4 35B A3B for text and vision, and Gemini Nano Banana 3 for image generation and editing.
+- Update Gemini 4 Carbon and Argon rates after introductory pricing ended, and use the Gemini 3.6 Flash rates for Google's redirected 3.5 Flash endpoint. Document the January 2027 Flash pricing changes.
+- Add standard Singapore cache rates for Qwen3.8 Flash and token rates for Qwen3.8 Omni Flash. Record the Qwen4 Max Preview retirement and Google's Argon deprecation.
+- Account for published Grok Imagine Image 2.0 resolution and quality tiers.
+- Support `xhigh` reasoning on Gemini 4 Neon and Hydrogen. Update AI SDK to 7.1.4 and refresh the optional provider SDKs and development dependencies. The Google adapter now requires `@ai-sdk/google` 4.0.137 or later within v4.
+- Link this changelog and GitHub releases from the npm README.
+
+## [0.6.1](https://github.com/baiq-bq/llmclient/releases/tag/v0.6.1) · 2026-11-23
+
+- Fix Qwen4 combined reasoning and answer limits and Qwen3.8 separate limits. Replay reasoning on tool follow-ups for Qwen3.8 Max snapshots and aliases.
+
+## [0.6.0](https://github.com/baiq-bq/llmclient/releases/tag/v0.6.0) · 2026-11-23
+
+- Add the optional Alibaba Cloud Qwen adapter and text embeddings from OpenAI, Google, Voyage AI and DeepInfra, plus offline mock embeddings.
+- Support multiple context pricing tiers and preserve known costs when a rate is missing.
+
+## [0.5.5](https://github.com/baiq-bq/llmclient/releases/tag/v0.5.5) · 2026-11-19
+
+- Document the OpenAI SDK's Zod peer dependency for Yarn Plug'n'Play.
+
+## [0.5.4](https://github.com/baiq-bq/llmclient/releases/tag/v0.5.4) · 2026-11-19
+
+- Add baiq branding and installation instructions for npm, pnpm, Yarn and Bun.
+
+## [0.5.3](https://github.com/baiq-bq/llmclient/releases/tag/v0.5.3) · 2026-11-19
+
+- Package the consumer agent skill and MIT license. Expand the English documentation for structured output, retries, deadlines and cancellation.
+
+## [0.5.2](https://github.com/baiq-bq/llmclient/releases/tag/v0.5.2) · 2026-11-19
+
+- Retire the public Artifact Registry mirror and document npm as the public distribution channel.
+
+## [0.5.1](https://github.com/baiq-bq/llmclient/releases/tag/v0.5.1) · 2026-11-19
+
+- Automate public npm publication from GitHub Releases. Bring the repository catalog in sync with GPT-6.2 Astra, GPT-6.2 Sol and Gemini 4 Neon.
+
+## [0.5.0](https://www.npmjs.com/package/@baiq-bq/llmclient/v/0.5.0)
+
+- Establish the public stable package with configurable provider adapters, usage accounting and the GPT-6.2 and Gemini 4 Neon catalog.

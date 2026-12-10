@@ -15,7 +15,7 @@ export async function examples(keys: { openai: string; google: string }) {
   const pdf = await client.generate({ messages, model: LanguageModel.Gemini38Flash, files: [{ bytes: await readFile('report.pdf'), mediaType: 'application/pdf', filename: 'report.pdf' }] });
   const docx = await client.generate({ messages, files: [{ bytes: await readFile('contract.docx'), mediaType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', filename: 'contract.docx' }] });
   const object = await client.generateObject({ messages }, { schema: z.object({ title: z.string() }) });
-  const image = await client.generateImage({ model: ImageModel.Gemini31FlashImage, prompt: 'A sunny library', aspectRatio: '16:9', providerOptions: { google: { imageConfig: { imageSize: '1K' } } } });
+  const image = await client.generateImage({ model: ImageModel.GeminiNanoBanana3, prompt: 'A sunny library', aspectRatio: '16:9', providerOptions: { google: { imageConfig: { imageSize: '1K' } } } });
   await writeFile('output.png', image.images[0]!.bytes);
   const stream = client.stream({ messages });
   for await (const event of stream.events) if (event.type === 'text-delta') process.stdout.write(event.text);
@@ -104,7 +104,7 @@ export async function embeddingExample(keys: { voyage: string; deepinfra: string
 export async function qwenExample(apiKey: string, signal?: AbortSignal) {
   const client = createLlmClient({ providers: [qwenAdapter({ apiKey })] });
   return client.generate({
-    model: LanguageModel.Qwen4Max,
+    model: LanguageModel.Qwen4_35BA3B,
     messages: [{ role: 'user', content: 'Explain how semantic search ranks passages.' }],
     reasoning: { effort: 'low', budgetTokens: 1024 },
     signal,

@@ -6,6 +6,8 @@ A TypeScript client for Node.js 24+ built on the AI SDK. It supports text, valid
 
 Developed by BQ. [bq.land](https://bq.land) · [baiq.eu](https://baiq.eu)
 
+[Changelog](https://github.com/baiq-bq/llmclient/blob/main/CHANGELOG.md) · [GitHub releases](https://github.com/baiq-bq/llmclient/releases)
+
 ## Install and run
 
 | Package manager | Install the client | Add a provider SDK, for example OpenAI |
@@ -99,7 +101,7 @@ const answer = await client.generate({
 });
 ```
 
-The catalog includes Qwen4 Max and its Token Plan preview aliases, the Qwen3.8, 3.7, 3.6 and 3.5 generation families and their still-documented snapshots, and selected older Max, Plus, Flash, VL and Coder models. Aliases and dated snapshots are passed to Alibaba exactly as requested. Qwen4 Max Preview requires a Token Plan key and the dedicated base URL. Its preview ends November 25, 2026 at 24:00 UTC+8. Alibaba has scheduled selected Qwen3.5 Plus variants and Qwen3.5 397B for retirement on January 19, 2027. [Models](https://www.alibabacloud.com/help/en/model-studio/text-generation-model) · [Snapshots](https://www.alibabacloud.com/help/en/model-studio/newly-released-models) · [Token Plan](https://www.alibabacloud.com/help/en/model-studio/token-plan-team-overview) · [Retirement notice](https://www.alibabacloud.com/notice/detail?id=2217)
+The catalog includes Qwen4 Max, Qwen4 35B A3B, the retired Token Plan preview aliases, the Qwen3.8, 3.7, 3.6 and 3.5 generation families and their still-documented snapshots, and selected older Max, Plus, Flash, VL and Coder models. Aliases and dated snapshots are passed to Alibaba exactly as requested. Alibaba retired the Qwen4 Max Preview aliases on November 25, 2026 at 10:00 UTC+8 and routes those Token Plan requests to Qwen4 Max with standard credit consumption. Alibaba has scheduled selected Qwen3.5 Plus variants and Qwen3.5 397B for retirement on January 19, 2027. [Models](https://www.alibabacloud.com/help/en/model-studio/text-generation-model) · [Snapshots](https://www.alibabacloud.com/help/en/model-studio/newly-released-models) · [Token Plan](https://www.alibabacloud.com/help/en/model-studio/token-plan-product-updates) · [Retirement notice](https://www.alibabacloud.com/notice/detail?id=2217)
 
 Use `client.listModels()` for supported modes and limits. The adapter accepts text and validates inline JPEG, PNG and WebP on vision models. On models that restrict structured output to non-thinking mode, `generateObject` and structured streaming disable thinking when no reasoning is requested. Some open-weight variants require streaming for thinking. The installed SDK uses JSON Object mode with final Zod validation for Qwen4 Max. Qwen4 counts reasoning and answer tokens together under an explicit `maxOutputTokens` limit. When you request reasoning and omit that limit, the client adds the thinking budget to its default answer allowance within the model limit. Qwen3.8 Chat Completions counts reasoning separately. [Chat API](https://docs.modelstudio.console.alibabacloud.com/en/model-studio/qwen-api-via-openai-chat-completions) · [Thinking](https://www.alibabacloud.com/help/en/model-studio/deep-thinking) · [Structured output](https://www.alibabacloud.com/help/en/model-studio/qwen-structured-output)
 
@@ -265,7 +267,7 @@ A flat rate covers the corresponding image charge without adding token rates. Ma
 
 ## Text model pricing
 
-Standard on-demand rates in USD per million tokens. Snapshot reviewed on **2026-11-19**. A dash means that the package does not apply a rate for that field. Regional premiums, hosted tools, storage and nonstandard service tiers are excluded.
+Standard on-demand rates in USD per million tokens. Snapshot reviewed on **2026-12-10**. A dash means that the package does not apply a rate for that field. Regional premiums, hosted tools, storage and nonstandard service tiers are excluded.
 
 | Provider and models | Input | Output | Cache read | Cache write |
 | --- | ---: | ---: | ---: | ---: |
@@ -283,11 +285,10 @@ Standard on-demand rates in USD per million tokens. Snapshot reviewed on **2026-
 | Anthropic Claude Sonnet 5 | 2 | 10 | 0.2 | 2.5 |
 | Anthropic Claude Haiku 5.5 | 0.1 | 0.5 | 0.01 | 0.125 |
 | Anthropic Claude Haiku 4.5 | 1 | 5 | 0.1 | 1.25 |
-| Google Gemini 4 Carbon, 4 Argon | 2 | 10 | 0.1 | — |
+| Google Gemini 4 Carbon, 4 Argon | 4 | 20 | 0.2 | — |
 | Google Gemini 4 Neon | 3 | 15 | 0.15 | — |
 | Google Gemini 4 Hydrogen | 1.5 | 7.5 | 0.075 | — |
-| Google Gemini 3.8, 3.7, 3.6 Flash | 0.75 | 3.75 | 0.075 | — |
-| Google Gemini 3.5 Flash | 1.5 | 9 | 0.15 | — |
+| Google Gemini 3.8, 3.7, 3.6 and 3.5 Flash | 0.75 | 3.75 | 0.075 | — |
 | Google Gemini 3.5 Flash Lite | 0.3 | 2.5 | 0.03 | — |
 | Google Gemini 3.1 Flash Lite | 0.25 | 1.5 | 0.025 | — |
 | Google Gemini 3.1 Pro Preview | 2 | 12 | 0.2 | — |
@@ -302,24 +303,27 @@ Standard on-demand rates in USD per million tokens. Snapshot reviewed on **2026-
 | DeepSeek Flash and V4 Pro | Variable | Variable | Variable | — |
 | Mock | 0 | 0 | 0 | 0 |
 
-Long-context tiers apply per request for applicable OpenAI, Anthropic Haiku 5.5, Gemini 3.1 Pro Preview and xAI models. Inspect `defaultPricing` for exact thresholds and rates. Anthropic and Kimi cache writes use the five-minute rate in the table. OpenAI uses the 30-minute rate. Override the write rate if you use a different retention period. Gemini 4 Argon and Carbon have introductory rates through November 30, 2026, then change to $4 input, $20 output and $0.20 cached input. Google documents standard Gemini 3.8 and 3.6 Flash rates of $1.50 input, $7.50 output and $0.15 cached input from January 1, 2027. Apply a pricing override when using those rates with this snapshot.
+Long-context tiers apply per request for applicable OpenAI, Anthropic Haiku 5.5, Gemini 3.1 Pro Preview and xAI models. Inspect `defaultPricing` for exact thresholds and rates. Anthropic and Kimi cache writes use the five-minute rate in the table. OpenAI uses the 30-minute rate. Override the write rate if you use a different retention period. Google routes Gemini 3.7 Flash to 3.8 Flash and 3.5 Flash to 3.6 Flash. On December 15, 2026, Google will start routing Gemini 4 Argon to 4 Carbon. Google documents standard rates of $1.50 input, $7.50 output and $0.15 cached input for Gemini 3.8 and 3.6 Flash from January 1, 2027. Apply a pricing override when using those rates with this snapshot. [Google deprecations](https://aistudio.google.com/docs/deprecations)
 
 DeepSeek requires an explicit price override. Flash costs $0.15 / $0.60 / $0.003 per million input / output / cache-read tokens off-peak and $0.30 / $1.20 / $0.006 at peak. V4 Pro costs $0.66 / $1.98 / $0.022 off-peak and $1.32 / $3.96 / $0.044 at peak. Peak hours are 01:00–04:00 and 06:00–10:00 UTC on weekdays, excluding Chinese public holidays.
 
 Official pricing: [OpenAI](https://developers.openai.com/api/docs/pricing), [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), [Google](https://aistudio.google.com/docs/pricing), [xAI](https://docs.x.ai/developers/pricing), [DeepSeek](https://api-docs.deepseek.com/quick_start/pricing/) and [Kimi](https://platform.kimi.ai/docs/pricing/chat).
 
-**Qwen on Alibaba Cloud Model Studio.** The November 23, 2026 snapshot uses standard Singapore pay-as-you-go rates where verified. Qwen4 Max is $1.50 input and $4.50 output, Qwen3.8 Max is $2 and $6, and Qwen3.8 Flash is $0.15 and $0.47 per million tokens. Qwen3.7 Plus starts at $0.40 input and $1.60 output. Flash, Plus, VL and Coder tiers vary by model and input count. Cache writes, console-only cache discounts, modality-dependent rates and Token Plan credits can require pricing overrides. The known subtotal is retained when a rate is unavailable. [Model Studio prices](https://www.alibabacloud.com/help/en/model-studio/model-pricing) · [Cache billing](https://www.alibabacloud.com/help/en/model-studio/context-cache)
+**Qwen on Alibaba Cloud Model Studio.** The December 10, 2026 snapshot uses standard Singapore pay-as-you-go rates where verified. Qwen4 Max is $1.50 input and $4.50 output, Qwen3.8 Max is $2 and $6, and Qwen3.8 Flash and Omni Flash are $0.15 input, $0.47 output and $0.016 cache read per million tokens. Flash explicit cache creation is $0.20. Qwen4 35B A3B is $0.06 input, $0.36 output, $0.003 cache read and $0.075 for five-minute cache writes. Override the latter to $0.12 for one-hour retention. Qwen3.7 Plus starts at $0.40 input and $1.60 output. Flash, Plus, VL and Coder tiers vary by model and input count. Cache writes, console-only cache discounts, modality-dependent rates and Token Plan credits can require pricing overrides. The known subtotal is retained when a rate is unavailable. [Model Studio prices](https://www.alibabacloud.com/help/en/model-studio/model-pricing) · [Cache billing](https://www.alibabacloud.com/help/en/model-studio/context-cache)
 
 ## Image pricing
 
 | Models | Built-in pricing |
 | --- | --- |
 | Grok Imagine Image | $0.02 per generated image and $0.002 per input image |
-| Grok Imagine Image 2.0 and Quality alias | $0.04 per generated image and $0.01 per input image for the default 1K/low configuration |
+| Grok Imagine Image 2.0 | At 1K / 1.5K / 2K, $0.04 / $0.05 / $0.06 for low and $0.06 / $0.07 / $0.08 for medium. Input images cost $0.01 each. |
+| Grok Imagine Image Quality alias | Image 2.0 low-quality rates apply. |
 | OpenAI GPT Image and Google Nano Banana / Gemini image models | No flat rate is inferred from token, quality or resolution tiers. Use an explicit override where applicable. |
 | Mock | $0 |
 
-For xAI Image 2.0, changing quality or resolution can make the generated image cost unknown while retaining the known input image subtotal. The retired `grok-imagine-image-quality` alias is retained for compatibility. [xAI migration notice](https://docs.x.ai/developers/migration/imagine-image-quality-nov-2)
+For xAI Image 2.0, `quality: "auto"` can make the generated image cost unknown while retaining the known input image subtotal. The retired `grok-imagine-image-quality` alias is retained for compatibility. [xAI migration notice](https://docs.x.ai/developers/migration/imagine-image-quality-nov-2)
+
+Google Nano Banana 3 is available as `ImageModel.GeminiNanoBanana3`. Standard image output costs $30 per million image tokens, with published examples of $0.0336 at 1K, $0.0504 at 2K, $0.113 at 4K and $0.3402 at 8K. Google bills input and text output separately. [Nano Banana 3 pricing](https://aistudio.google.com/docs/pricing#gemini-nano-banana-3)
 
 ## Text embeddings
 
@@ -363,7 +367,7 @@ const { embedding, model, dimensions } = await client.embed({
 
 This example uses a DeepInfra API key. The Qwen chat adapter uses a separate Alibaba Cloud Model Studio key.
 
-The catalog includes the hosted Voyage text, contextualized and multimodal embedding models and 30 active public DeepInfra embedding models as reviewed on November 23, 2026. Both methods accept text and return dense vectors. Each input to a Voyage contextualized model is sent as a single independent text. Each provider enforces its tokenizer limits. Some DeepInfra endpoints truncate long inputs, so pre-chunk text to fit the model limit. [Voyage lifecycle](https://docs.voyageai.com/docs/choose-a-model) · [DeepInfra catalog](https://deepinfra.com/models/embeddings) · [DeepInfra catalog, page 2](https://deepinfra.com/models/embeddings/2)
+The catalog includes hosted Voyage text, contextualized and multimodal embedding models and 30 public DeepInfra embedding models. Both methods accept text and return dense vectors. Each input to a Voyage contextualized model is sent as a single independent text. Each provider enforces its tokenizer limits. Some DeepInfra endpoints truncate long inputs, so pre-chunk text to fit the model limit. [Voyage lifecycle](https://docs.voyageai.com/docs/choose-a-model) · [DeepInfra catalog](https://deepinfra.com/models/embeddings) · [DeepInfra catalog, page 2](https://deepinfra.com/models/embeddings/2)
 
 ### Embedding pricing
 

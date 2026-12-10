@@ -3,7 +3,7 @@ import type { ModelCapabilities, ModelDefinition, ModelId, PricingEntry, Rates, 
 const modelSource = 'https://www.alibabacloud.com/help/en/model-studio/text-generation-model';
 const priceSource = 'https://www.alibabacloud.com/help/en/model-studio/model-pricing';
 const qwen4Source = 'https://www.alibabacloud.com/help/en/model-studio/qwen4-max';
-const previewSource = 'https://docs.modelstudio.console.alibabacloud.com/en/model-studio/qwen4-max-preview';
+const previewSource = 'https://www.alibabacloud.com/help/en/model-studio/token-plan-product-updates';
 
 const efforts = ['minimal', 'low', 'medium', 'high'] as const satisfies readonly Reasoning['effort'][];
 const hybrid = ['none', ...efforts] as const;
@@ -54,23 +54,31 @@ function add(
     };
     qwenPriceDefinitions[`qwen:${id}`] = {
       rates, ...(tiers?.length === 1 ? { longContext: tiers[0] } : tiers ? { contextTiers: tiers } : {}),
-      source: pricingSource, version: '2026-11-23', cachedInputFallback: false,
+      source: pricingSource, version: '2026-12-10', cachedInputFallback: false,
     };
   }
 }
 
+const qwen4OpenSource = 'https://www.alibabacloud.com/help/en/model-studio/qwen4-35b-a3b';
+add(['qwen4-35b-a3b'], qwen4, { ...standard(0.06, 0.36, 0.003), cacheWrite: 0.075 }, {
+  source: qwen4OpenSource, pricingSource: qwen4OpenSource,
+});
 add(['qwen4-max'], qwen4, standard(1.5, 4.5), { source: qwen4Source, pricingSource: qwen4Source });
 add(['qwen4-max-preview', 'qwen4.0-max-preview'], qwen4Preview, {}, {
-  source: previewSource, pricingSource: previewSource, status: 'restricted', retirementDate: '2026-11-25',
+  source: previewSource, pricingSource: previewSource, status: 'deprecated', retirementDate: '2026-11-25',
 });
 add(['qwen3.8-max', 'qwen3.8-max-0902', 'qwen3.8-max-2026-09-02'], modernVision, standard(2, 6), {
   source: 'https://www.alibabacloud.com/help/en/model-studio/qwen3-8-max',
 });
-add(['qwen3.8-flash'], modernVision, standard(0.15, 0.47));
+const flash38Source = 'https://docs.modelstudio.console.alibabacloud.com/en/model-studio/qwen3-8-flash';
+add(['qwen3.8-flash'], modernVision, { ...standard(0.15, 0.47, 0.016), cacheWrite: 0.20 }, {
+  source: flash38Source, pricingSource: flash38Source,
+});
 add(['qwen3.8-2.4t-a95b'], { ...modernVision, reasoning: budget(262_144, { efforts }) }, standard(2, 6));
 add(['qwen3.8-27b'], modernVision, standard(0.5, 3));
-add(['qwen3.8-omni-flash'], { ...modernVision, maxOutputTokens: 32_768 }, {}, {
-  source: 'https://www.alibabacloud.com/help/en/model-studio/qwen3-8-omni-flash',
+add(['qwen3.8-omni-flash'], { ...modernVision, maxOutputTokens: 32_768 }, standard(0.15, 0.47, 0.016), {
+  source: 'https://docs.modelstudio.console.alibabacloud.com/en/model-studio/qwen3-8-omni-flash',
+  pricingSource: 'https://docs.modelstudio.console.alibabacloud.com/en/model-studio/model-pricing#qwen-omni',
 });
 
 const max37 = { maxOutputTokens: 131_072, reasoning: budget(81_920) };

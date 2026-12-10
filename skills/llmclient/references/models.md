@@ -12,11 +12,11 @@ Use the installed `modelCatalog`, `imageModelCatalog`, `embeddingModelCatalog` a
 | --- | --- | --- | --- |
 | OpenAI | `providers/openai` | `@ai-sdk/openai` | `GPT62Sol` for general work, `GPT6Luna` for focused tasks, `GPT62Astra` for demanding tasks, `GPTImage26Flare` or `GPTImage26Sunburst` for images, `TextEmbedding3Small` for embeddings |
 | Anthropic | `providers/anthropic` | `@ai-sdk/anthropic` | `ClaudeSonnet55` for general work, `ClaudeHaiku55` for short requests, `ClaudeOpus55` or `ClaudeFable52` for harder tasks |
-| Google | `providers/google` | `@ai-sdk/google` | `Gemini4Hydrogen` for general work, `Gemini4Neon` or `Gemini4Carbon` for harder tasks, `Gemini31FlashLite` for inexpensive short requests, `GeminiNanoBanana21` for images, `GeminiEmbedding2` for embeddings |
+| Google | `providers/google` | `@ai-sdk/google` | `Gemini4Hydrogen` for general work, `Gemini4Neon` or `Gemini4Carbon` for harder tasks, `Gemini31FlashLite` for inexpensive short requests, `GeminiNanoBanana3` for images, `GeminiEmbedding2` for embeddings |
 | xAI | `providers/xai` | `@ai-sdk/xai` | `Grok47` for text and `GrokImagineImage2` for images |
 | DeepSeek | `providers/deepseek` | `@ai-sdk/deepseek` | `DeepSeekFlash` for text and vision, `DeepSeekV4Pro` for text |
 | Kimi | `providers/kimi` | `@ai-sdk/moonshotai` | `KimiK31Pro` for text and vision, `KimiK31ProHighspeed` for latency-sensitive work |
-| Qwen | `providers/qwen` | `@ai-sdk/alibaba` | `Qwen4Max` for reasoning, `Qwen37Plus` for balanced workloads, `Qwen38Flash` for fast responses |
+| Qwen | `providers/qwen` | `@ai-sdk/alibaba` | `Qwen4Max` for reasoning, `Qwen4_35BA3B` for low-cost text and vision, `Qwen37Plus` for balanced workloads, `Qwen38Flash` for fast responses |
 | Voyage AI | `providers/voyage` | Direct HTTP | `Voyage4Lite` for indexing, `Voyage4` for queries in the same space at matching dimensions |
 | DeepInfra | `providers/deepinfra` | Direct HTTP | `Qwen3Embedding8B` for multilingual embeddings |
 

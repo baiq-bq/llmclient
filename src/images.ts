@@ -1,5 +1,6 @@
 import { generateImage, NoImageGeneratedError } from 'ai';
 import { z } from 'zod';
+import { xaiImageRates } from './catalog.js';
 import { Ledger } from './accounting.js';
 import { Budget, classify } from './execution.js';
 import { LlmError } from './errors.js';
@@ -12,8 +13,21 @@ export async function executeImages(input: ImageRequest<ModelId | 'mock'>, confi
   validateFiles(input.files ?? []);
   const budget = new Budget(input.timeoutMs ?? 60_000, input.signal);
   const imagePricing = input.model === 'mock' ? undefined : structuredClone(config.pricing.get(input.model));
-  // Internal xAI rates are for 1K/low only. Custom rates may price another explicitly selected configuration.
-  if (['xai:grok-imagine-image-2.0', 'xai:grok-imagine-image-quality'].includes(input.model) && (input.providerOptions?.xai?.resolution && input.providerOptions.xai.resolution !== '1k' || input.providerOptions?.xai?.quality && input.providerOptions.xai.quality !== 'low') && imagePricing?.standardOrigins.image !== 'custom') { if (imagePricing) delete imagePricing.entry.rates.image; }
+  if (imagePricing && imagePricing.standardOrigins.image !== 'custom') {
+    const resolution = input.providerOptions?.xai?.resolution ?? '1k';
+    const quality = input.providerOptions?.xai?.quality ?? 'low';
+    if (input.model === 'xai:grok-imagine-image-2.0' || input.model === 'xai:grok-imagine-image-quality') {
+      // The retired Quality alias routes to Image 2.0 at low quality.
+      const tier = input.model === 'xai:grok-imagine-image-quality' ? 'low' : quality;
+      const rate = (resolution === '1k' || resolution === '1.5k' || resolution === '2k') && (tier === 'low' || tier === 'medium')
+        ? xaiImageRates[tier][resolution] : undefined;
+      if (rate === undefined) {
+        delete imagePricing.entry.rates.image;
+        delete imagePricing.standardOrigins.image;
+      }
+      else imagePricing.entry.rates.image = rate;
+    }
+  }
   const ledger = new Ledger(input.model === 'mock' ? undefined : imagePricing);
   try {
     budget.check();

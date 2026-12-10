@@ -267,7 +267,65 @@ const pricedClient = createLlmClient({
 
 A flat rate covers the corresponding image charge without adding token rates. Match the override to the provider, quality, resolution and region. Review `entries[].cost.appliedPricing` for rate provenance and `entries[].cost.missing` for missing cost components.
 
-For customer billing, store one record per attempt with your own operation and customer IDs, timestamp, model, usage and applied rate snapshot. Retain the SDK response ID for provider support and record pending costs when usage or applicable rates are missing. Reconcile estimates against the provider's cost report at its supported granularity. For a predictable customer charge, meter usage against your own versioned tariff and record provider costs alongside it. [OpenAI Costs API](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs) · [Claude usage and costs](https://platform.claude.com/docs/en/manage-claude/usage-cost-api) · [Google Cloud Billing export](https://cloud.google.com/billing/docs/how-to/export-data-bigquery) · [xAI usage and costs](https://docs.grok.com/developers/rest-api-reference/management/billing)
+### Record the cost of a call
+
+Reserve a unique operation ID before sending a request. Use that same ID when recording the result. The example uses an existing `client` and an application-owned storage function. Implement the storage function as a transactional upsert. If you store attempts in a separate table, key them by operation ID, attempt and step.
+
+```ts
+import { LanguageModel, LlmError, type Accounting, type AccountingEntry } from '@baiq-bq/llmclient';
+
+type CostRecord = {
+  operationId: string;
+  customerId: string;
+  model: string;
+  startedAt: string;
+  outcome: 'completed' | 'failed';
+  usageComplete: boolean;
+  cost: Accounting['cost'];
+  attempts: Pick<AccountingEntry, 'attempt' | 'step' | 'responseId' | 'usage' | 'cost'>[];
+};
+
+async function generateForCustomer(
+  operationId: string,
+  customerId: string,
+  prompt: string,
+  saveCost: (record: CostRecord) => Promise<void>,
+) {
+  const model = LanguageModel.GPT62Sol;
+  const startedAt = new Date().toISOString();
+  const record = (outcome: CostRecord['outcome'], accounting?: Accounting) => saveCost({
+    operationId, customerId, model, startedAt, outcome,
+    usageComplete: accounting?.usageComplete ?? false,
+    cost: accounting?.cost ?? { currency: 'USD', status: 'unknown', estimatedUsd: null },
+    attempts: (accounting?.entries ?? []).map(({ attempt, step, responseId, usage, cost }) => ({
+      attempt, step, responseId, usage, cost,
+    })),
+  });
+
+  let result;
+  try {
+    result = await client.generate({ model, messages: [{ role: 'user', content: prompt }] });
+  } catch (error) {
+    await record('failed', error instanceof LlmError ? error.accounting : undefined);
+    throw error;
+  }
+  await record('completed', result);
+  return result.text;
+}
+```
+
+For streaming, consume the events and pass the final `await stream.result` to the same recorder. A generation failure can still have billable attempts in `LlmError.accounting`. A failure to save the ledger should retry the write with the same operation ID. Resending the request can create another provider charge.
+
+Use the operation total for reporting and the attempts for auditing. The total already includes the attempts, and `estimatedUsd` already includes the provider-reported charge when it applies. Persist `cost.appliedPricing` and `cost.missing` on each attempt along with all usage counters. Keep billed ticks as integers and preserve amount precision until the billing boundary.
+
+### Interpret the recorded amounts
+
+- **Known** covers the reported usage at its applied rates or a provider-reported amount. A reported zero is a valid amount. A known estimate uses the rate snapshot and can differ from the final invoice.
+- **Partial** carries the priced subtotal. Keep the missing components pending until they can be resolved.
+- **Unknown** carries a null amount. Preserve the operation for reconciliation.
+- **Provider-reported** amounts are available in `billedUsdTicks` for eligible xAI responses. Divide by 10,000,000,000 for USD. Store the integer separately from the estimate, including when a custom tariff is configured.
+
+Reconcile provider spending at the granularity available from the billing report. For a predictable customer charge, apply your own versioned tariff and retain provider costs for reconciliation. [OpenAI Costs API](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs) · [Claude usage and costs](https://platform.claude.com/docs/en/manage-claude/usage-cost-api) · [Google Cloud Billing export](https://cloud.google.com/billing/docs/how-to/export-data-bigquery) · [xAI usage and costs](https://docs.grok.com/developers/rest-api-reference/management/billing)
 
 ## Text model pricing
 

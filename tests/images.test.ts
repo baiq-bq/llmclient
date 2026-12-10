@@ -75,6 +75,15 @@ describe('image generation', () => {
     const result = await createLlmClient({ providers: [xaiAdapter({ apiKey: 'synthetic' })], fetch: send }).generateImage({ model: ImageModel.GrokImagineImage2, prompt: 'test', providerOptions: { xai: { quality: 'auto' } } });
     expect(result.cost).toMatchObject({ status: 'unknown', estimatedUsd: null });
   });
+  it('sums exact xAI image charges even when output quality is automatic', async () => {
+    const send = async () => Response.json({ data: [{ b64_json: png.toString('base64') }],
+      usage: { cost_in_usd_ticks: 610_000_001 } });
+    const result = await createLlmClient({ providers: [xaiAdapter({ apiKey: 'synthetic' })], fetch: send })
+      .generateImage({ model: ImageModel.GrokImagineImage2, prompt: 'test', n: 2, providerOptions: { xai: { quality: 'auto' } } });
+    expect(result.cost).toMatchObject({ status: 'known', billedUsdTicks: 1_220_000_002 });
+    expect(result.cost.estimatedUsd).toBeCloseTo(0.1220000002, 12);
+    expect(result.entries.every(entry => entry.cost.billedUsdTicks === 610_000_001)).toBe(true);
+  });
   it('supports external image models with custom tariffs', async () => {
     const image = new MockImageModelV4({ doGenerate: async () => generated() });
     const adapter = defineProvider({ id: 'custom', resolveModel: () => new MockLanguageModelV4(), resolveImageModel: () => image, imageModels: { image: { maxImages: 3 } } });

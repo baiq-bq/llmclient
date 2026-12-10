@@ -192,7 +192,11 @@ export class LlmClient<const O extends LlmClientOptions = LlmClientOptions> {
           onLanguageModelCallEnd: (event: { finishReason: string; usage: LanguageModelUsage; responseId: string; providerMetadata?: Readonly<Record<string, unknown>>; content: readonly { type: string; text?: string }[] }) => {
             if (budget.signal.aborted) return;
             lastFinishReason = event.finishReason;
-            ledger.record(adapter!.normalizeUsage?.(event.usage, event.providerMetadata) ?? normalizeUsage(event.usage), event.responseId); recorded = true;
+            ledger.record(adapter!.normalizeUsage?.(event.usage, event.providerMetadata) ?? normalizeUsage(event.usage), {
+              responseId: event.responseId,
+              billedUsdTicks: adapter!.readBilledUsdTicks?.(event.providerMetadata, event.usage),
+            });
+            recorded = true;
             captureOutput(event.content.filter(p => p.type === 'text').map(p => p.text ?? '').join(''));
           },
         };
@@ -234,7 +238,9 @@ export class LlmClient<const O extends LlmClientOptions = LlmClientOptions> {
           return { ...ledger.snapshot(), model: request.model!, provider: adapter!.id, text: result.text, finishReason: result.finishReason, messages: result.responseMessages, toolCalls, toolResults, ...(output ? { object } : {}) };
         } catch (error) {
           if (NoObjectGeneratedError.isInstance(error)) {
-            if (!recorded && error.usage) ledger.record(adapter!.normalizeUsage?.(error.usage) ?? normalizeUsage(error.usage));
+            if (!recorded && error.usage) ledger.record(adapter!.normalizeUsage?.(error.usage) ?? normalizeUsage(error.usage), {
+              responseId: error.response?.id, billedUsdTicks: adapter!.readBilledUsdTicks?.(undefined, error.usage),
+            });
             if (error.text !== undefined) captureOutput(error.text);
           }
           const failure = lastFinishReason === 'content-filter' ? new LlmError('CONTENT_FILTERED') : output && lastFinishReason === 'length' ? new LlmError('TRUNCATED_OUTPUT', { retryable: true }) : classify(error, budget);

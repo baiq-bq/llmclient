@@ -81,17 +81,19 @@ export async function executeImages(input: ImageRequest<ModelId | 'mock'>, confi
             n: 1, maxImagesPerCall: 1, size: input.size, aspectRatio: input.aspectRatio, seed: input.seed,
             providerOptions: providerId === 'xai' ? { ...input.providerOptions, xai: { resolution: '1k', quality: 'low', ...input.providerOptions?.xai } } : input.providerOptions, maxRetries: 0, abortSignal: budget.signal,
           }));
-          ledger.record(imageUsage(providerId, generated.calls[0]!, input.files?.length ?? 0));
+          const call = generated.calls[0]!;
+          ledger.record(imageUsage(providerId, call, input.files?.length ?? 0), {
+            billedUsdTicks: adapter.readBilledUsdTicks?.(call.providerMetadata),
+          });
           images.push(...generated.images.map(i => ({ bytes: i.uint8Array, mediaType: i.mediaType })));
           break;
         } catch (error) {
           if (NoImageGeneratedError.isInstance(error) && error.calls?.length) {
             const call = error.calls[0]!;
-            if (imagePricing?.entry.rates.imageOutput !== undefined && imagePricing.entry.rates.image === undefined && imagePricing.entry.rates.inputImage === undefined) {
-              ledger.record(imageUsage(providerId, call, input.files?.length ?? 0));
-            } else {
-              ledger.record({ ...call.usage });
-            }
+            const tokenPricing = imagePricing?.entry.rates.imageOutput !== undefined &&
+              imagePricing.entry.rates.image === undefined && imagePricing.entry.rates.inputImage === undefined;
+            const usage = tokenPricing ? imageUsage(providerId, call, input.files?.length ?? 0) : { ...call.usage };
+            ledger.record(usage, { billedUsdTicks: adapter.readBilledUsdTicks?.(call.providerMetadata) });
           }
           const failure = classify(error, budget);
           if (!failure.retryable || retry >= config.retries.maxRetries || images.length) throw failure;

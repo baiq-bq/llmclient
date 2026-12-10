@@ -20,11 +20,21 @@ export class Ledger {
     this.active = { attempt: this.attemptCount, step, usage: {}, cost: calculateCost(this.pricing, {}) };
     this.entries.push(this.active);
   }
-  record(usage: Usage, responseId?: string) {
+  record(usage: Usage, metadata?: { responseId?: string; billedUsdTicks?: number }) {
     if (!this.active) return;
     this.active.usage = Object.fromEntries(Object.entries(usage).map(([k, v]) => [k, count(v)]));
-    this.active.cost = calculateCost(this.pricing, this.active.usage);
-    if (responseId) this.active.responseId = responseId;
+    const cost = calculateCost(this.pricing, this.active.usage);
+    const billedUsdTicks = count(metadata?.billedUsdTicks);
+    if (billedUsdTicks !== undefined) {
+      cost.billedUsdTicks = billedUsdTicks;
+      if (!Object.values(cost.appliedPricing.origins).includes('custom')) {
+        cost.status = 'known';
+        cost.estimatedUsd = billedUsdTicks / 10_000_000_000;
+        cost.missing = [];
+      }
+    }
+    this.active.cost = cost;
+    if (metadata?.responseId) this.active.responseId = metadata.responseId;
   }
   diagnose(value: StructuredOutputDiagnostics) {
     if (this.active) this.active.structuredOutput = structuredClone(value);
@@ -39,10 +49,15 @@ export class Ledger {
     const costs = this.entries.map(e => e.cost);
     const known = costs.flatMap(c => c.estimatedUsd === null ? [] : [c.estimatedUsd]);
     const status = costs.length && costs.every(c => c.status === 'known') ? 'known' : costs.some(c => c.status !== 'unknown') ? 'partial' : 'unknown';
+    const billed = costs.flatMap(c => c.billedUsdTicks === undefined ? [] : [c.billedUsdTicks]);
+    const billedUsdTicks = billed.reduce((sum, ticks) => sum + ticks, 0);
     return {
       attemptCount: this.attemptCount, usage,
       usageComplete: this.entries.length > 0 && this.entries.every(e => ((e.usage.images ?? 0) > 0 || (e.usage.inputTokens !== undefined && e.usage.outputTokens !== undefined))),
-      cost: { currency: 'USD', status, estimatedUsd: known.length ? known.reduce((a, b) => a + b, 0) : null },
+      cost: {
+        currency: 'USD', status, estimatedUsd: known.length ? known.reduce((a, b) => a + b, 0) : null,
+        ...(billed.length && billed.length === costs.length && Number.isSafeInteger(billedUsdTicks) ? { billedUsdTicks } : {}),
+      },
       entries: structuredClone(this.entries),
     };
   }

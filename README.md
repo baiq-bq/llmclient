@@ -70,15 +70,15 @@ With Yarn Plug'n'Play, run `yarn unplug @baiq-bq/llmclient` and copy the skill f
 | --- | --- | --- | --- |
 | OpenAI | `providers/openai` | `@ai-sdk/openai` | GPT-6.2 Sol, GPT-6.2 Astra, GPT-6.1 Terra, GPT-6 Luna |
 | Anthropic | `providers/anthropic` | `@ai-sdk/anthropic` | Claude Sonnet 5.5, Opus 5.5, Haiku 5.5, Fable 5.2 |
-| Google | `providers/google` | `@ai-sdk/google` | Gemini 4 Hydrogen, Neon, Carbon and Argon |
+| Google | `providers/google` | `@ai-sdk/google` | Gemini 4 Hydrogen, Neon and Carbon |
 | xAI | `providers/xai` | `@ai-sdk/xai` | Grok 4.7, 4.6 and Build 0.1 |
 | DeepSeek | `providers/deepseek` | `@ai-sdk/deepseek` | DeepSeek Flash and V4 Pro |
-| Qwen (Alibaba Cloud Model Studio) | `providers/qwen` | `@ai-sdk/alibaba` | Qwen4 Max, Qwen3.8 Max and Flash, Qwen3.7 Plus |
+| Qwen (Alibaba Cloud Model Studio) | `providers/qwen` | `@ai-sdk/alibaba` | Qwen4 Max, Qwen4 35B A3B, Qwen3.8 Max and Flash |
 | Kimi (Moonshot AI) | `providers/kimi` | `@ai-sdk/moonshotai` | Kimi K3.1 Pro, Highspeed and K3 |
 
 Use the installed package's `LanguageModel` and `ImageModel` constants for exact IDs and TypeScript autocomplete. Use `client.listModels()` to inspect supported operations, reasoning levels, file constraints and which providers are configured. Catalog inclusion does not establish provider account access or regional availability. For example, Claude Mythos requires approval, and preview or older aliases can change upstream.
 
-Gemini 4 supports up to 65,536 output tokens through the synchronous adapter. Neon and Hydrogen's `xhigh` is unavailable through the installed Google SDK. DeepSeek Flash supports vision and V4 Pro is text-only in this adapter. Kimi K3 models always reason and expose `low`, `high` and `max`. GPT-6.1 Terra's `none` is unavailable through the installed SDK. See [Text embeddings](#text-embeddings) for vector model selection and adapter setup.
+Gemini 4 supports up to 65,536 output tokens through the synchronous adapter. Neon and Hydrogen support `xhigh` with `@ai-sdk/google` 4.0.137 or later within v4. DeepSeek Flash supports vision and V4 Pro is text-only in this adapter. Kimi K3 models always reason and expose `low`, `high` and `max`. GPT-6.1 Terra's `none` is unavailable through the installed SDK. See [Text embeddings](#text-embeddings) for vector model selection and adapter setup.
 
 ### Provider-specific notes
 
@@ -371,7 +371,7 @@ The catalog includes hosted Voyage text, contextualized and multimodal embedding
 
 ### Embedding pricing
 
-Standard paid text rates in USD per million input tokens, reviewed November 23, 2026. Per-model rates and sources are available in `defaultPricing`. Estimates use reported tokens. If a response omits usage, cost is unknown for that call. Free allowances, credits, priority tiers and asynchronous Batch API discounts are account or endpoint specific. Use a client pricing override when those rates apply.
+Standard paid text rates in USD per million input tokens, reviewed December 10, 2026. Per-model rates and sources are available in `defaultPricing`. Estimates use reported tokens. If a response omits usage, cost is unknown for that call. Free allowances, credits, priority tiers and asynchronous Batch API discounts are account or endpoint specific. Use a client pricing override when those rates apply.
 
 - **OpenAI** `text-embedding-3-small` costs $0.02. `text-embedding-3-large` costs $0.13. [Small](https://developers.openai.com/api/docs/models/text-embedding-3-small) · [Large](https://developers.openai.com/api/docs/models/text-embedding-3-large)
 - **Google** `gemini-embedding-2` costs $0.20 for text. `gemini-embedding-001` costs $0.15 and is scheduled to retire on May 14, 2028. [Pricing](https://ai.google.dev/gemini-api/docs/pricing#gemini-embedding-2) · [Deprecations](https://ai.google.dev/gemini-api/docs/deprecations#embedding-models)

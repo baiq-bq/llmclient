@@ -2,7 +2,11 @@
 
 The [GitHub releases](https://github.com/baiq-bq/llmclient/releases) include version-specific notes and verification details.
 
-## 0.7.0
+## 0.7.1
+
+- Correct the published README to document `xhigh` support on Gemini 4 Neon and Hydrogen and refresh the representative model list and embedding review date.
+
+## [0.7.0](https://github.com/baiq-bq/llmclient/releases/tag/v0.7.0) · 2026-12-10
 
 - Add Qwen4 35B A3B for text and vision, and Gemini Nano Banana 3 for image generation and editing.
 - Update Gemini 4 Carbon and Argon rates after introductory pricing ended, and use the Gemini 3.6 Flash rates for Google's redirected 3.5 Flash endpoint. Document the January 2027 Flash pricing changes.

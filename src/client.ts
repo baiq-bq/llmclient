@@ -189,10 +189,10 @@ export class LlmClient<const O extends LlmClientOptions = LlmClientOptions> {
           stopWhen: ({ steps }: { steps: unknown[] }) => steps.length >= request.maxSteps!,
           ...(output ? { output: Output.object(output) } : {}),
           onLanguageModelCallStart: () => { budget.check(); ledger.begin(++step); recorded = false; lastFinishReason = undefined; lastDiagnostics = undefined; repairText = undefined; outputCharacters = undefined; repairContext = 'unavailable'; },
-          onLanguageModelCallEnd: (event: { finishReason: string; usage: LanguageModelUsage; content: readonly { type: string; text?: string }[] }) => {
+          onLanguageModelCallEnd: (event: { finishReason: string; usage: LanguageModelUsage; responseId: string; providerMetadata?: Readonly<Record<string, unknown>>; content: readonly { type: string; text?: string }[] }) => {
             if (budget.signal.aborted) return;
             lastFinishReason = event.finishReason;
-            ledger.record(adapter!.normalizeUsage?.(event.usage) ?? normalizeUsage(event.usage)); recorded = true;
+            ledger.record(adapter!.normalizeUsage?.(event.usage, event.providerMetadata) ?? normalizeUsage(event.usage), event.responseId); recorded = true;
             captureOutput(event.content.filter(p => p.type === 'text').map(p => p.text ?? '').join(''));
           },
         };

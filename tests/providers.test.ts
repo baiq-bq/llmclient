@@ -18,6 +18,49 @@ function response(model: BuiltinLanguageModel, text: string, kind: 'valid' | 'le
   return { id: 'response-1', created_at: 1, object: 'response', model: model.slice(model.indexOf(':') + 1), status: kind === 'valid' ? 'completed' : 'incomplete', ...(kind === 'valid' ? {} : { incomplete_details: { reason: kind === 'length' ? 'max_output_tokens' : 'content_filter' } }), output: [{ type: 'message', id: 'message-1', status: 'completed', role: 'assistant', content: [{ type: 'output_text', text, annotations: [] }] }], usage: { input_tokens: 100, output_tokens: 30, total_tokens: 130, input_tokens_details: { cached_tokens: 10, cache_write_tokens: 0 }, output_tokens_details: { reasoning_tokens: 10 } } };
 }
 describe('real SDK adapters using simulated HTTP', () => {
+  it.each([
+    [{ cached_tokens: 10 }, 0, 0, 0.000481],
+    [{ cached_tokens: 10, cache_write_tokens: 20 }, 20, 0, 0.000491],
+    [{ cached_tokens: 10, cache_write_tokens: 20, cache_write_tokens_details: { ttl_30m_tokens: 12, ttl_12h_tokens: 8 } }, 20, 8, 0.000511],
+  ] as const)('prices the cache counters reported by OpenAI (%j)', async (details, totalWrites, longWrites, expected) => {
+    const model = LanguageModel.GPT62Sol;
+    const payload = { ...response(model, 'hello'), usage: {
+      input_tokens: 100, output_tokens: 30, input_tokens_details: details, output_tokens_details: { reasoning_tokens: 10 },
+    } };
+    const result = await client(async () => Response.json(payload)).generate({ model, messages });
+    expect(result.usage).toMatchObject({ cacheWriteTokens: totalWrites, cacheWrite12hTokens: longWrites });
+    expect(result.entries[0]).toMatchObject({ responseId: 'response-1', cost: { status: 'known', missing: [] } });
+    expect(result.cost.estimatedUsd).toBeCloseTo(expected, 12);
+  });
+  it('records final OpenAI streaming usage and the response ID', async () => {
+    const model = LanguageModel.GPT62Sol;
+    const chunks = [
+      { type: 'response.created', response: { id: 'resp_stream', model: 'gpt-6.2-sol', created_at: 1 } },
+      { type: 'response.completed', response: { usage: { input_tokens: 100, output_tokens: 30,
+        input_tokens_details: { cached_tokens: 10, cache_write_tokens: 20,
+          cache_write_tokens_details: { ttl_30m_tokens: 12, ttl_12h_tokens: 8 } } } } },
+    ];
+    const send = async () => new Response(chunks.map(chunk => `data: ${JSON.stringify(chunk)}\n\n`).join(''), {
+      headers: { 'content-type': 'text/event-stream' },
+    });
+    const streamed = client(send).stream({ model, messages });
+    for await (const event of streamed.events) expect(event.type).toBeDefined();
+    const result = await streamed.result;
+    expect(result.entries).toHaveLength(1);
+    expect(result.entries[0]).toMatchObject({ responseId: 'resp_stream', usage: { cacheWrite12hTokens: 8 }, cost: { status: 'known' } });
+    expect(result.cost.estimatedUsd).toBeCloseTo(0.000511, 12);
+  });
+  it('prices both Anthropic cache lifetimes using the reported token split', async () => {
+    const model = LanguageModel.ClaudeSonnet55;
+    const payload = { ...response(model, 'hello'), usage: {
+      input_tokens: 80, output_tokens: 30, cache_read_input_tokens: 10, cache_creation_input_tokens: 10,
+      cache_creation: { ephemeral_5m_input_tokens: 6, ephemeral_1h_input_tokens: 4 },
+    } };
+    const result = await client(async () => Response.json(payload)).generate({ model, messages });
+    expect(result.usage).toMatchObject({ cacheWriteTokens: 10, cacheWrite1hTokens: 4, cachedInputTokens: 10 });
+    expect(result.cost.status).toBe('known');
+    expect(result.cost.estimatedUsd).toBeCloseTo(0.000492, 12);
+  });
   it.each(models)('generates text and normalizes accounting for %s', async model => {
     const send = vi.fn<typeof fetch>(async () => Response.json(response(model, 'hello')));
     const result = await client(send).generate({ model, messages });

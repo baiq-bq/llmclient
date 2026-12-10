@@ -2,6 +2,12 @@
 
 The [GitHub releases](https://github.com/baiq-bq/llmclient/releases) include version-specific notes and verification details.
 
+## 0.8.0
+
+- Price reported cache-write lifetimes for OpenAI, Anthropic, Kimi and Qwen. Track explicit Qwen cache reads and their published rates where available.
+- Estimate standard direct OpenAI and Gemini image costs from reported token usage by modality.
+- Expose the SDK response identifier on language model accounting entries for traceability.
+
 ## 0.7.1
 
 - Correct the published README to document `xhigh` support on Gemini 4 Neon and Hydrogen and refresh the representative model list and embedding review date.

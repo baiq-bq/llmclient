@@ -40,13 +40,20 @@ export interface ProviderAdapter extends Partial<Pick<EmbeddingProviderAdapter, 
   resolveImageModel?(modelId: string, context: AdapterContext): ImageModel;
   resolveModel(modelId: string, context: AdapterContext): LanguageModel;
   resolveOptions?(modelId: string, reasoning: Reasoning | undefined, capabilities: ModelCapabilities, operation: { structuredOutput: boolean; streaming: boolean }): ProviderOptions;
-  normalizeUsage?(usage: LanguageModelUsage): Usage;
+  normalizeUsage?(usage: LanguageModelUsage, providerMetadata?: Readonly<Record<string, unknown>>): Usage;
 }
 export interface Rates {
   input?: number;
   output?: number;
   cachedInput?: number;
+  cachedInputExplicit?: number;
   cacheWrite?: number;
+  cacheWrite1h?: number;
+  cacheWrite12h?: number;
+  /** USD per million image input tokens when distinct from text input. */
+  imageInput?: number;
+  /** USD per million image output tokens. */
+  imageOutput?: number;
   /** USD per generated image (not per million). */
   image?: number;
   /** USD per reference image. */
@@ -75,8 +82,15 @@ export interface Usage {
   totalTokens?: number;
   reasoningTokens?: number;
   cachedInputTokens?: number;
+  /** Subset of cached input served by an explicitly designated cache. */
+  explicitCachedInputTokens?: number;
+  /** Total cache writes, including the longer retention counts below. */
   cacheWriteTokens?: number;
+  cacheWrite1hTokens?: number;
+  cacheWrite12hTokens?: number;
   uncachedInputTokens?: number;
+  imageInputTokens?: number;
+  imageOutputTokens?: number;
   images?: number;
   inputImages?: number;
 }
@@ -101,6 +115,8 @@ export interface Cost {
 export interface AccountingEntry {
   attempt: number;
   step: number;
+  /** Response identifier exposed by the language model SDK, when available. */
+  responseId?: string;
   usage: Usage;
   cost: Cost;
   /** Safe validation metadata only; never contains output text or provider bodies. */

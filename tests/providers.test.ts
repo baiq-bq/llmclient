@@ -42,6 +42,16 @@ describe('real SDK adapters using simulated HTTP', () => {
     const result = await streamed.result;
     expect(result.cost).toMatchObject({ status: 'known', billedUsdTicks: 81_234_567, estimatedUsd: 0.0081234567 });
   });
+  it('uses the published xAI regional estimate when the billed amount is omitted', async () => {
+    const model = LanguageModel.Grok47;
+    const regional = createLlmClient({
+      providers: [xaiAdapter({ apiKey: 'synthetic', baseURL: 'https://us.api.x.ai/v1' })],
+      fetch: async () => Response.json(response(model, 'hello')),
+    });
+    const result = await regional.generate({ model, messages });
+    expect(result.cost.status).toBe('known');
+    expect(result.cost.estimatedUsd).toBeCloseTo((90 * 2 + 10 * 0.5 + 30 * 6) * 1.1 / 1e6, 12);
+  });
   it('keeps the xAI charge available when the caller uses a custom tariff', async () => {
     const model = LanguageModel.Grok47;
     const ticks = 37_756_001;

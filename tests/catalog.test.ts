@@ -7,7 +7,8 @@ import { xaiAdapter } from '../src/providers/xai.js';
 import { deepseekAdapter } from '../src/providers/deepseek.js';
 import { qwenAdapter } from '../src/providers/qwen.js';
 import { kimiAdapter } from '../src/providers/kimi.js';
-const adapters = [openaiAdapter({ apiKey: 'synthetic' }), anthropicAdapter({ apiKey: 'synthetic' }), googleAdapter({ apiKey: 'synthetic' }), xaiAdapter({ apiKey: 'synthetic' }), deepseekAdapter({ apiKey: 'synthetic' }), kimiAdapter({ apiKey: 'synthetic' }), qwenAdapter({ apiKey: 'synthetic' })];
+import { openrouterAdapter } from '../src/providers/openrouter.js';
+const adapters = [openaiAdapter({ apiKey: 'synthetic' }), anthropicAdapter({ apiKey: 'synthetic' }), googleAdapter({ apiKey: 'synthetic' }), xaiAdapter({ apiKey: 'synthetic' }), deepseekAdapter({ apiKey: 'synthetic' }), kimiAdapter({ apiKey: 'synthetic' }), qwenAdapter({ apiKey: 'synthetic' }), openrouterAdapter({ apiKey: 'synthetic' })];
 const messages = [{ role: 'user' as const, content: 'test' }];
 describe('verified catalog transport compatibility', () => {
   it('keeps exported identifiers and adapter catalogs synchronized', () => {

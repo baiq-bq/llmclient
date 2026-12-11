@@ -2,7 +2,7 @@
 
 <a href="https://baiq.eu"><img src="https://baiq.eu/assets/baiq-logotipo-positivo-rgb.svg" alt="baiq" width="120"></a>
 
-A TypeScript client for Node.js 24+ built on the AI SDK. It supports text, validated objects, streaming, tools, image generation and editing, text embeddings, and per-attempt usage and cost. It works with OpenAI, Anthropic, Google Gemini, xAI, DeepSeek, Kimi and Qwen for generation and with OpenAI, Google Gemini, Voyage AI and DeepInfra for embeddings. It includes an offline mock provider.
+A TypeScript client for Node.js 24+ built on the AI SDK. It supports text, validated objects, streaming, tools, image generation and editing, text embeddings, and per-attempt usage and cost. It works with OpenAI, Anthropic, Google Gemini, xAI, DeepSeek, Kimi and Qwen for direct generation, and with OpenRouter for routed language models. OpenAI, Google Gemini, Voyage AI and DeepInfra support embeddings. An offline mock provider is included.
 
 Developed by BQ. [bq.land](https://bq.land) · [baiq.eu](https://baiq.eu)
 
@@ -75,6 +75,7 @@ With Yarn Plug'n'Play, run `yarn unplug @baiq-bq/llmclient` and copy the skill f
 | DeepSeek | `providers/deepseek` | `@ai-sdk/deepseek` | DeepSeek Flash and V4 Pro |
 | Qwen (Alibaba Cloud Model Studio) | `providers/qwen` | `@ai-sdk/alibaba` | Qwen4 Max, Qwen4 35B A3B, Qwen3.8 Max and Flash |
 | Kimi (Moonshot AI) | `providers/kimi` | `@ai-sdk/moonshotai` | Kimi K3.1 Pro, Highspeed and K3 |
+| OpenRouter | `providers/openrouter` | `@openrouter/ai-sdk-provider` | GPT-6.2 Sol, Claude Sonnet 5.5 and Gemini 3.8 Flash |
 
 Use the installed package's `LanguageModel` and `ImageModel` constants for exact IDs and TypeScript autocomplete. Use `client.listModels()` to inspect supported operations, reasoning levels, file constraints and which providers are configured. Catalog inclusion does not establish provider account access or regional availability. For example, Claude Mythos requires approval, and preview or older aliases can change upstream.
 
@@ -84,6 +85,53 @@ Gemini 4 supports up to 65,536 output tokens through the synchronous adapter. Ne
 
 - **DeepSeek** uses native Chat Completions and preserves `reasoning_content` across conversation and tool steps. The supported efforts are `none`, `low`, `high` and `max`. The provider defaults to `high` when omitted. The output limit is 393,216 tokens including reasoning. Flash accepts common image formats including GIF, and the text adapter does not expose PDF or temperature. [DeepSeek model details](https://api-docs.deepseek.com/quick_start/pricing/)
 - **Kimi** uses native Chat Completions, preserves reasoning across turns and sends strict JSON Schema for objects. The adapter caps output at 32,768 tokens and accepts PNG, JPEG, WebP and GIF references up to the catalog limits. PDF, DOCX and image generation are outside this adapter's scope. All three K3 models include published five-minute and one-hour rates. When Kimi reports only a combined total for a nondefault lifetime, the priced subtotal is retained. A `cacheWrite` override can apply an independently verified rate to that total. Check the provider's retention behavior when refreshing existing cache entries. [Kimi cache documentation](https://platform.kimi.ai/docs/guide/context-caching)
+
+### OpenRouter
+
+Install the optional SDK with `npm install @openrouter/ai-sdk-provider@^3.1.0`. Use an OpenRouter API key for calls to all model families selected through this adapter. Each call uses the registered OpenRouter model slug.
+
+```ts
+import { createLlmClient, LanguageModel } from '@baiq-bq/llmclient';
+import { openrouterAdapter } from '@baiq-bq/llmclient/providers/openrouter';
+
+const openRouterApiKey = process.env.OPENROUTER_API_KEY;
+if (!openRouterApiKey) throw new Error('Set OPENROUTER_API_KEY');
+
+const client = createLlmClient({
+  providers: [openrouterAdapter({ apiKey: openRouterApiKey })],
+});
+const messages = [{ role: 'user' as const, content: 'Summarize this project in one sentence.' }];
+
+for (const model of [
+  LanguageModel.OpenRouterGPT62Sol,        // openrouter:openai/gpt-6.2-sol
+  LanguageModel.OpenRouterClaudeSonnet55,  // openrouter:anthropic/claude-sonnet-5.5
+  LanguageModel.OpenRouterGemini38Flash,  // openrouter:google/gemini-3.8-flash
+]) {
+  const result = await client.generate({ model, messages });
+  console.log(model, result.cost.status, result.cost.billedUsd);
+}
+```
+
+By default, OpenRouter chooses the serving endpoint for the requested model. To allow only a specific endpoint provider, pass its OpenRouter provider slug in `provider.only`. Use this same request syntax for streaming, and read the billed amount from the final result.
+
+```ts
+const streamed = client.stream({
+  model: LanguageModel.OpenRouterClaudeSonnet55,
+  messages,
+  providerOptions: {
+    openrouter: { provider: { only: ['anthropic'], require_parameters: true } },
+  },
+});
+for await (const event of streamed.events) {
+  if (event.type === 'text-delta') process.stdout.write(event.text);
+}
+const result = await streamed.result;
+console.log(result.cost.billedUsd, result.entries.map(entry => entry.responseId));
+```
+
+To select another model, register its exact slug in `openrouterAdapter({ apiKey, models })` with capabilities from the OpenRouter catalog, then request it as `openrouter:<slug>`. The adapter uses Chat Completions for text, validated objects and streams. [Model catalog](https://openrouter.ai/models) · [Provider routing](https://openrouter.ai/docs/guides/routing/provider-selection)
+
+OpenRouter's reported `usage.cost` is exposed in `cost.billedUsd` as a USD decimal string, including the string `"0"` when OpenRouter reports a zero charge. Store `entries[].cost.billedUsd` and `responseId` for reconciliation. The operation has a `billedUsd` total when every attempt reports a charge. `billedUsdTicks` is also available when the amount fits exactly in 10⁻¹⁰ USD ticks and a safe integer. Custom prices continue to control `estimatedUsd` if configured. Without a reported charge or custom prices, the affected attempt stays unknown. For BYOK, `billedUsd` follows the amount charged by OpenRouter. The upstream provider may bill separately. [OpenRouter usage accounting](https://openrouter.ai/docs/cookbook/administration/usage-accounting)
 
 ### Qwen on Alibaba Cloud Model Studio
 
@@ -269,6 +317,8 @@ A flat rate covers the corresponding image charge without adding token rates. Ma
 
 ### Record the cost of a call
 
+Agents can use the packaged [cost integration guide](skills/llmclient/references/cost-accounting.md) to choose between direct providers and OpenRouter and implement a per-attempt ledger.
+
 Reserve a unique operation ID before sending a request. Use that same ID when recording the result. The example uses an existing `client` and an application-owned storage function. Implement the storage function as a transactional upsert. If you store attempts in a separate table, key them by operation ID, attempt and step.
 
 ```ts
@@ -316,7 +366,7 @@ async function generateForCustomer(
 
 For streaming, consume the events and pass the final `await stream.result` to the same recorder. A generation failure can still have billable attempts in `LlmError.accounting`. A failure to save the ledger should retry the write with the same operation ID. Resending the request can create another provider charge.
 
-Use the operation total for reporting and the attempts for auditing. The total already includes the attempts, and `estimatedUsd` already includes the provider-reported charge when it applies. Persist `cost.appliedPricing` and `cost.missing` on each attempt along with all usage counters. Keep billed ticks as integers and preserve amount precision until the billing boundary.
+Use the operation total for reporting and the attempts for auditing. The total already includes the attempts, and `estimatedUsd` already includes the provider-reported charge when it applies. Persist `cost.appliedPricing` and `cost.missing` on each attempt along with all usage counters. Keep billed ticks as integers and OpenRouter amounts in `billedUsd` as decimal strings.
 
 ### Interpret the recorded amounts
 

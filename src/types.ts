@@ -43,6 +43,8 @@ export interface ProviderAdapter extends Partial<Pick<EmbeddingProviderAdapter, 
   normalizeUsage?(usage: LanguageModelUsage, providerMetadata?: Readonly<Record<string, unknown>>, providerOptions?: ProviderOptions): Usage;
   /** Total amount charged by the provider for one invocation, in 10^-10 USD. */
   readBilledUsdTicks?(providerMetadata?: Readonly<Record<string, unknown>>, usage?: LanguageModelUsage): number | undefined;
+  /** Amount returned directly in USD by a provider whose API reports a decimal. */
+  readBilledUsd?(providerMetadata?: Readonly<Record<string, unknown>>, usage?: LanguageModelUsage): number | undefined;
   resolveTokenPricing?(modelId: string, context: {
     providerMetadata?: Readonly<Record<string, unknown>>;
     usage?: LanguageModelUsage;
@@ -135,6 +137,8 @@ export interface Cost {
   estimatedUsd: number | null;
   /** Provider-reported amount in 10^-10 USD, when supplied. */
   billedUsdTicks?: number;
+  /** Provider-reported USD as a decimal string, without rounding to ticks. */
+  billedUsd?: string;
   missing: string[];
   appliedPricing: AppliedPricing;
 }
@@ -167,7 +171,7 @@ export interface Accounting {
   attemptCount: number;
   usage: Usage;
   usageComplete: boolean;
-  cost: Pick<Cost, 'currency' | 'status' | 'estimatedUsd' | 'billedUsdTicks'>;
+  cost: Pick<Cost, 'currency' | 'status' | 'estimatedUsd' | 'billedUsdTicks' | 'billedUsd'>;
   entries: AccountingEntry[];
 }
 export interface RetryPolicy {

@@ -47,7 +47,7 @@ async function packRelease(tag, prerelease, destination) {
       cwd: directory, stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8',
     }));
     const paths = new Set(result.files.map(file => file.path));
-    for (const path of ['README.md', 'LICENSE', 'skills/llmclient/SKILL.md', 'skills/llmclient/references/models.md']) {
+    for (const path of ['README.md', 'LICENSE', 'skills/llmclient/SKILL.md', 'skills/llmclient/references/models.md', 'skills/llmclient/references/cost-accounting.md']) {
       if (!paths.has(path)) throw new Error(`The npm archive is missing ${path}.`);
     }
     const output = resolve(destination);

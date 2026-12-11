@@ -1,7 +1,10 @@
 /** Stable package identifiers. Provider API IDs remain in the catalog. */
-export const Provider = Object.freeze({ OpenAI: 'openai', Anthropic: 'anthropic', Google: 'google', XAI: 'xai', DeepSeek: 'deepseek', Kimi: 'kimi', Qwen: 'qwen', Mock: 'mock' } as const);
+export const Provider = Object.freeze({ OpenAI: 'openai', Anthropic: 'anthropic', Google: 'google', XAI: 'xai', DeepSeek: 'deepseek', Kimi: 'kimi', Qwen: 'qwen', OpenRouter: 'openrouter', Mock: 'mock' } as const);
 export type BuiltinProvider = typeof Provider[keyof typeof Provider];
 export const LanguageModel = Object.freeze({
+  OpenRouterGPT62Sol: 'openrouter:openai/gpt-6.2-sol',
+  OpenRouterClaudeSonnet55: 'openrouter:anthropic/claude-sonnet-5.5',
+  OpenRouterGemini38Flash: 'openrouter:google/gemini-3.8-flash',
   GPT62Astra: 'openai:gpt-6.2-astra', GPT62Sol: 'openai:gpt-6.2-sol', Gemini4Neon: 'google:gemini-4-neon',
   ClaudeFable52: 'anthropic:claude-fable-5-2', ClaudeMythos52: 'anthropic:claude-mythos-5-2', Gemini4Carbon: 'google:gemini-4-carbon', Gemini4Hydrogen: 'google:gemini-4-hydrogen',
   KimiK31Pro: 'kimi:kimi-k3.1-pro', KimiK31ProHighspeed: 'kimi:kimi-k3.1-pro-highspeed', KimiK3: 'kimi:kimi-k3',

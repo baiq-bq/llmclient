@@ -40,13 +40,22 @@ export interface ProviderAdapter extends Partial<Pick<EmbeddingProviderAdapter, 
   resolveImageModel?(modelId: string, context: AdapterContext): ImageModel;
   resolveModel(modelId: string, context: AdapterContext): LanguageModel;
   resolveOptions?(modelId: string, reasoning: Reasoning | undefined, capabilities: ModelCapabilities, operation: { structuredOutput: boolean; streaming: boolean }): ProviderOptions;
-  normalizeUsage?(usage: LanguageModelUsage, providerMetadata?: Readonly<Record<string, unknown>>): Usage;
+  normalizeUsage?(usage: LanguageModelUsage, providerMetadata?: Readonly<Record<string, unknown>>, providerOptions?: ProviderOptions): Usage;
   /** Total amount charged by the provider for one invocation, in 10^-10 USD. */
   readBilledUsdTicks?(providerMetadata?: Readonly<Record<string, unknown>>, usage?: LanguageModelUsage): number | undefined;
+  resolveTokenPricing?(modelId: string, context: {
+    providerMetadata?: Readonly<Record<string, unknown>>;
+    usage?: LanguageModelUsage;
+    providerOptions: ProviderOptions;
+    startedAt: number;
+    finishedAt: number;
+  }): TokenPricingContext | undefined;
 }
 export interface Rates {
   input?: number;
   output?: number;
+  /** Rate applied to all output tokens when the provider uses a separate thinking-mode tariff. */
+  thinkingOutput?: number;
   cachedInput?: number;
   cachedInputExplicit?: number;
   cacheWrite?: number;
@@ -67,6 +76,8 @@ export interface PricingEntry {
   contextTiers?: readonly { minimumInputTokens: number; rates: Rates }[];
   /** Treat a cache hit as unpriced when the public cache rate is unavailable. */
   cachedInputFallback?: false;
+  /** Catalog token rates require a verified billing tier for the attempt. */
+  tokenPricingRequired?: true;
   source?: string;
   version?: string;
 }
@@ -81,6 +92,8 @@ export type PricingTable = Partial<Record<ModelId, PricingOverride>>;
 export interface Usage {
   inputTokens?: number;
   outputTokens?: number;
+  /** Subset of output tokens billed at the thinking-mode tariff, including the answer. */
+  thinkingOutputTokens?: number;
   totalTokens?: number;
   reasoningTokens?: number;
   cachedInputTokens?: number;
@@ -90,6 +103,8 @@ export interface Usage {
   cacheWriteTokens?: number;
   cacheWrite1hTokens?: number;
   cacheWrite12hTokens?: number;
+  /** Subset of writes whose retention could not be determined. */
+  cacheWriteUnclassifiedTokens?: number;
   uncachedInputTokens?: number;
   imageInputTokens?: number;
   imageOutputTokens?: number;
@@ -97,10 +112,17 @@ export interface Usage {
   inputImages?: number;
 }
 export type RateKey = keyof Rates;
+export interface TokenPricingContext {
+  tier: string;
+  /** Multiplier on catalog token rates. Null means the applicable rate is unavailable. */
+  multiplier: number | null;
+  cachedInputMultiplier?: number;
+}
 export interface AppliedPricing {
   rates: Rates;
   origins: Partial<Record<RateKey, 'internal' | 'custom'>>;
   context: 'standard' | 'long';
+  tokenPricing?: TokenPricingContext;
   source?: string;
   version?: string;
   internalSource?: string;

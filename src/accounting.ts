@@ -1,5 +1,5 @@
 import type { LanguageModelUsage } from 'ai';
-import type { Accounting, AccountingEntry, ModelId, Usage, StructuredOutputDiagnostics } from './types.js';
+import type { Accounting, AccountingEntry, TokenPricingContext, Usage, StructuredOutputDiagnostics } from './types.js';
 import { calculateCost, type ResolvedPricing } from './pricing.js';
 
 function count(n: number | undefined) { return n !== undefined && Number.isSafeInteger(n) && n >= 0 ? n : undefined; }
@@ -20,10 +20,10 @@ export class Ledger {
     this.active = { attempt: this.attemptCount, step, usage: {}, cost: calculateCost(this.pricing, {}) };
     this.entries.push(this.active);
   }
-  record(usage: Usage, metadata?: { responseId?: string; billedUsdTicks?: number }) {
+  record(usage: Usage, metadata?: { responseId?: string; billedUsdTicks?: number; tokenPricing?: TokenPricingContext }) {
     if (!this.active) return;
     this.active.usage = Object.fromEntries(Object.entries(usage).map(([k, v]) => [k, count(v)]));
-    const cost = calculateCost(this.pricing, this.active.usage);
+    const cost = calculateCost(this.pricing, this.active.usage, metadata?.tokenPricing);
     const billedUsdTicks = count(metadata?.billedUsdTicks);
     if (billedUsdTicks !== undefined) {
       cost.billedUsdTicks = billedUsdTicks;
@@ -41,7 +41,7 @@ export class Ledger {
   }
   snapshot(): Accounting {
     const usage: Usage = {};
-    const fields: (keyof Usage)[] = ['inputTokens', 'outputTokens', 'totalTokens', 'reasoningTokens', 'cachedInputTokens', 'explicitCachedInputTokens', 'cacheWriteTokens', 'cacheWrite1hTokens', 'cacheWrite12hTokens', 'uncachedInputTokens', 'imageInputTokens', 'imageOutputTokens', 'images', 'inputImages'];
+    const fields: (keyof Usage)[] = ['inputTokens', 'outputTokens', 'thinkingOutputTokens', 'totalTokens', 'reasoningTokens', 'cachedInputTokens', 'explicitCachedInputTokens', 'cacheWriteTokens', 'cacheWrite1hTokens', 'cacheWrite12hTokens', 'cacheWriteUnclassifiedTokens', 'uncachedInputTokens', 'imageInputTokens', 'imageOutputTokens', 'images', 'inputImages'];
     for (const key of fields) {
       const reported = this.entries.flatMap(e => e.usage[key] === undefined ? [] : [e.usage[key]!]);
       if (reported.length) usage[key] = reported.reduce((a, b) => a + b, 0);

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { createLlmClient, LanguageModel, tool, type PricingTable } from '../src/index.js';
 import { deepseekAdapter } from '../src/providers/deepseek.js';
@@ -14,6 +14,7 @@ function client(send: typeof fetch, pricing?: PricingTable) {
   return createLlmClient({ providers: [deepseekAdapter({ apiKey: 'synthetic' })], fetch: send, pricing, retries: { maxRetries: 0, baseDelayMs: 0 } });
 }
 describe('DeepSeek native SDK contract', () => {
+  afterEach(() => vi.restoreAllMocks());
   it('uses the direct endpoint, explicit credentials, custom headers and adapter transport', async () => {
     let url: string; let headers: Headers;
     const globalSend = vi.fn<typeof fetch>();
@@ -32,24 +33,39 @@ describe('DeepSeek native SDK contract', () => {
     expect(() => deepseekAdapter({ apiKey: '' })).toThrow();
     expect(() => deepseekAdapter({ apiKey: 'synthetic', baseURL: 'file:///tmp' })).toThrow();
   });
-  it.each(models)('preserves cache and reasoning usage for %s with unknown default price', async model => {
+  it.each(models)('preserves cache and reasoning usage for %s at the published peak price', async model => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-11T02:00:00Z'));
     const result = await client(async () => Response.json(response())).generate({ model, messages });
     expect(result.usage).toEqual({ inputTokens: 100, outputTokens: 30, totalTokens: 130, cachedInputTokens: 10, uncachedInputTokens: 90, cacheWriteTokens: 0, reasoningTokens: 10 });
     expect(result.usageComplete).toBe(true);
-    expect(result.cost).toEqual({ currency: 'USD', status: 'unknown', estimatedUsd: null });
+    const [input, cached, output] = model === models[0] ? [0.30, 0.006, 1.20] : [1.32, 0.044, 3.96];
+    expect(result.cost.status).toBe('known');
+    expect(result.cost.estimatedUsd).toBeCloseTo((90 * input + 10 * cached + 30 * output) / 1e6, 12);
   });
   it('uses caller-selected off-peak rates without charging cached input or reasoning twice', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-11T02:00:00Z'));
     const send = async () => Response.json(response());
     const priced = client(send, { [models[0]]: { rates: { input: 0.15, cachedInput: 0.003, output: 0.6 } } });
     const result = await priced.generate({ model: models[0], messages });
     expect(result.cost.status).toBe('known'); expect(result.cost.estimatedUsd).toBeCloseTo((90 * 0.15 + 10 * 0.003 + 30 * 0.6) / 1e6);
-    expect((await client(send).generate({ model: models[0], messages })).cost.status).toBe('unknown');
+    expect((await client(send).generate({ model: models[0], messages })).cost.estimatedUsd).toBeCloseTo(result.cost.estimatedUsd! * 2, 12);
+  });
+  it.each([
+    ['2027-10-04T02:00:00Z', 'off-peak'],
+    ['2027-10-05T05:30:00Z', 'off-peak'],
+    ['2027-10-11T08:00:00Z', 'peak'],
+    ['2028-10-05T08:00:00Z', 'unverified'],
+  ])('uses the verified calendar at %s', async (time, tier) => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse(time));
+    const result = await client(async () => Response.json(response())).generate({ model: models[0], messages });
+    expect(result.entries[0]!.cost.appliedPricing.tokenPricing?.tier).toBe(tier);
   });
   it.each([undefined, {}, { completion_tokens: 30 }])('does not invent missing usage: %j', async incomplete => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-11T05:00:00Z'));
     const result = await client(async () => Response.json({ ...response(), usage: incomplete })).generate({ model: models[0], messages });
     expect(result.usage.inputTokens).toBeUndefined(); expect(result.usage.cachedInputTokens).toBeUndefined();
     expect(result.usage.reasoningTokens).toBeUndefined(); expect(result.usage.totalTokens).toBeUndefined(); expect(result.usageComplete).toBe(false);
-    expect(result.cost.status).toBe('unknown');
+    expect(result.cost.status).toBe(incomplete && 'completion_tokens' in incomplete ? 'partial' : 'unknown');
   });
   it('preserves reported output subtotal when input consumption is missing', async () => {
     const result = await client(async () => Response.json({ ...response(), usage: { completion_tokens: 30 } }), {

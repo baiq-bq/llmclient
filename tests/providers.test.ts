@@ -42,6 +42,16 @@ describe('real SDK adapters using simulated HTTP', () => {
     const result = await streamed.result;
     expect(result.cost).toMatchObject({ status: 'known', billedUsdTicks: 81_234_567, estimatedUsd: 0.0081234567 });
   });
+  it('uses the published xAI regional estimate when the billed amount is omitted', async () => {
+    const model = LanguageModel.Grok47;
+    const regional = createLlmClient({
+      providers: [xaiAdapter({ apiKey: 'synthetic', baseURL: 'https://us.api.x.ai/v1' })],
+      fetch: async () => Response.json(response(model, 'hello')),
+    });
+    const result = await regional.generate({ model, messages });
+    expect(result.cost.status).toBe('known');
+    expect(result.cost.estimatedUsd).toBeCloseTo((90 * 2 + 10 * 0.5 + 30 * 6) * 1.1 / 1e6, 12);
+  });
   it('keeps the xAI charge available when the caller uses a custom tariff', async () => {
     const model = LanguageModel.Grok47;
     const ticks = 37_756_001;
@@ -86,6 +96,40 @@ describe('real SDK adapters using simulated HTTP', () => {
     expect(result.entries).toHaveLength(1);
     expect(result.entries[0]).toMatchObject({ responseId: 'resp_stream', usage: { cacheWrite12hTokens: 8 }, cost: { status: 'known' } });
     expect(result.cost.estimatedUsd).toBeCloseTo(0.000511, 12);
+  });
+  it.each([['priority', 2], ['default', 1]])('prices the OpenAI tier actually served: %s', async (tier, factor) => {
+    const model = LanguageModel.GPT62Sol;
+    const send = async () => Response.json({ ...response(model, 'hello'), service_tier: tier });
+    const result = await client(send).generate({ model, messages, providerOptions: { openai: { serviceTier: 'priority' } } });
+    expect(result.cost.status).toBe('known');
+    expect(result.cost.estimatedUsd).toBeCloseTo(0.000481 * factor, 12);
+  });
+  it('uses the Gemini Flex rate for each billable token category', async () => {
+    const model = LanguageModel.Gemini35FlashLite;
+    const payload = response(model, 'hello');
+    const send = async () => Response.json({ ...payload, usageMetadata: { ...payload.usageMetadata, serviceTier: 'FLEX' } });
+    const result = await client(send).generate({ model, messages, providerOptions: { google: { serviceTier: 'flex' } } });
+    expect(result.cost.status).toBe('known');
+    expect(result.cost.estimatedUsd).toBeCloseTo((90 * 0.15 + 10 * 0.02 + 30 * 1.25) / 1e6, 12);
+  });
+  it('retains the Gemini input subtotal when the SDK defaults missing output to zero', async () => {
+    const model = LanguageModel.Gemini35FlashLite;
+    const send = async () => Response.json({
+      ...response(model, 'hello'), usageMetadata: { promptTokenCount: 100, cachedContentTokenCount: 10 },
+    });
+    const result = await client(send).generate({ model, messages });
+    expect(result.usage.outputTokens).toBeUndefined();
+    expect(result.entries[0]!.cost).toMatchObject({ status: 'partial', missing: ['output'] });
+    expect(result.cost.estimatedUsd).toBeCloseTo((90 * 0.3 + 10 * 0.03) / 1e6, 12);
+  });
+  it('stacks confirmed Anthropic Fast and US inference rates, including cache', async () => {
+    const model = LanguageModel.ClaudeOpus55;
+    const payload = response(model, 'hello');
+    const send = async () => Response.json({ ...payload, usage: { ...payload.usage, speed: 'fast', inference_geo: 'us' } });
+    const result = await client(send).generate({ model, messages, providerOptions: { anthropic: { speed: 'fast', inferenceGeo: 'us' } } });
+    expect(result.entries[0]!.cost.appliedPricing.tokenPricing?.tier).toBe('fast-us');
+    expect(result.cost.status).toBe('known');
+    expect(result.cost.estimatedUsd).toBeCloseTo(2.2 * (80 * 4 + 10 * 0.2 + 10 * 5 + 30 * 20) / 1e6, 12);
   });
   it('prices both Anthropic cache lifetimes using the reported token split', async () => {
     const model = LanguageModel.ClaudeSonnet55;

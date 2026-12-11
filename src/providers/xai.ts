@@ -15,12 +15,14 @@ function readBilledUsdTicks(metadata?: Readonly<Record<string, unknown>>, usage?
 
 export function xaiAdapter(input: ProviderSettings): ProviderAdapter {
   const config = settings(input);
+  const us = config.baseURL !== undefined && new URL(config.baseURL).hostname === 'us.api.x.ai';
   return { id: 'xai', imageModels: Object.fromEntries(Object.entries(imageModelCatalog).filter(([id]) => id.startsWith('xai:')).map(([id, def]) => [id.slice('xai:'.length), structuredClone(def)])),
     resolveImageModel: (id, context) => createXai({ ...config, fetch: config.fetch ?? context.fetch }).image(id), models: providerModels('xai'),
     resolveModel: (id, context) => createXai({ ...config, fetch: normalizeXaiFetch(config.fetch ?? context.fetch ?? fetch) }).responses(id),
     resolveOptions: (_, reasoning, caps) => reasoningOptions('xai', reasoning, caps),
     normalizeUsage: usage => usage.raw == null ? {} : noCacheWriteUsage(usage),
     readBilledUsdTicks,
+    resolveTokenPricing: us ? () => ({ tier: 'us', multiplier: 1.1 }) : undefined,
   };
 }
 /** The installed SDK expects a normalized incomplete status; preserve truncation/filter classification. */

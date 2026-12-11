@@ -75,6 +75,13 @@ export async function executeImages(input: ImageRequest<ModelId | 'mock'>, confi
     for (let image = 0; image < (input.n ?? 1); image++) {
       for (let retry = 0; ; retry++) {
         budget.check(); ledger.begin(image + 1);
+        const startedAt = Date.now();
+        const recordMetadata = (call: GenerateImageCall) => ({
+          billedUsdTicks: adapter.readBilledUsdTicks?.(call.providerMetadata),
+          tokenPricing: providerId === 'openai' ? adapter.resolveTokenPricing?.(input.model.slice(providerId.length + 1), {
+            providerMetadata: call.providerMetadata, providerOptions: input.providerOptions ?? {}, startedAt, finishedAt: Date.now(),
+          }) : undefined,
+        });
         try {
           const generated = await budget.race(generateImage({
             model, prompt: input.files?.length ? { text: input.prompt, images: input.files.map(f => f.bytes) } : input.prompt,
@@ -82,9 +89,7 @@ export async function executeImages(input: ImageRequest<ModelId | 'mock'>, confi
             providerOptions: providerId === 'xai' ? { ...input.providerOptions, xai: { resolution: '1k', quality: 'low', ...input.providerOptions?.xai } } : input.providerOptions, maxRetries: 0, abortSignal: budget.signal,
           }));
           const call = generated.calls[0]!;
-          ledger.record(imageUsage(providerId, call, input.files?.length ?? 0), {
-            billedUsdTicks: adapter.readBilledUsdTicks?.(call.providerMetadata),
-          });
+          ledger.record(imageUsage(providerId, call, input.files?.length ?? 0), recordMetadata(call));
           images.push(...generated.images.map(i => ({ bytes: i.uint8Array, mediaType: i.mediaType })));
           break;
         } catch (error) {
@@ -93,7 +98,7 @@ export async function executeImages(input: ImageRequest<ModelId | 'mock'>, confi
             const tokenPricing = imagePricing?.entry.rates.imageOutput !== undefined &&
               imagePricing.entry.rates.image === undefined && imagePricing.entry.rates.inputImage === undefined;
             const usage = tokenPricing ? imageUsage(providerId, call, input.files?.length ?? 0) : { ...call.usage };
-            ledger.record(usage, { billedUsdTicks: adapter.readBilledUsdTicks?.(call.providerMetadata) });
+            ledger.record(usage, recordMetadata(call));
           }
           const failure = classify(error, budget);
           if (!failure.retryable || retry >= config.retries.maxRetries || images.length) throw failure;

@@ -40,7 +40,7 @@ describe('Alibaba Qwen adapter', () => {
     expect(max.cost.status).toBe('known');
     expect(max.cost.estimatedUsd).toBeCloseTo((70 * 2 + 10 * 0.17 + 20 * 2.5 + 30 * 6) / 1e6, 12);
   });
-  it('sends the original image bytes and explicit reasoning budget and retains the known subtotal', async () => {
+  it('sends the original image bytes and explicit reasoning budget and prices Qwen4 Max cache usage', async () => {
     const bytes = Buffer.from('synthetic image');
     const fetch = vi.fn<typeof globalThis.fetch>(async (url, init) => {
       expect(url).toBe('https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions');
@@ -53,8 +53,20 @@ describe('Alibaba Qwen adapter', () => {
     });
     const result = await client(fetch).generate({ model, messages, images: [{ bytes, mediaType: 'image/png' }], reasoning: { effort: 'low', budgetTokens: 500 } });
     expect(result.usage).toMatchObject({ inputTokens: 100, outputTokens: 30, reasoningTokens: 5, cachedInputTokens: 10, cacheWriteTokens: 20, uncachedInputTokens: 70 });
-    expect(result.cost.status).toBe('partial');
-    expect(result.cost.estimatedUsd).toBeCloseTo((70 * 1.5 + 30 * 4.5) / 1e6, 12);
+    expect(result.cost.status).toBe('known');
+    expect(result.cost.estimatedUsd).toBeCloseTo((70 * 1.5 + 10 * 0.075 + 20 * 1.875 + 30 * 4.5) / 1e6, 12);
+  });
+  it('prices all output in Qwen Plus thinking mode and reads the alternate cache write counter', async () => {
+    const model = 'qwen:qwen-plus';
+    const payload = { ...completion(), usage: { ...usage, prompt_tokens_details: {
+      cached_tokens: 10, cache_write_tokens: 20,
+    } } };
+    const result = await client(async () => Response.json(payload)).generate({
+      model, messages, providerOptions: { alibaba: { enableThinking: true } },
+    });
+    expect(result.usage).toMatchObject({ cacheWriteTokens: 20, uncachedInputTokens: 70, thinkingOutputTokens: 30 });
+    expect(result.cost.status).toBe('known');
+    expect(result.cost.estimatedUsd).toBeCloseTo((70 * 0.4 + 10 * 0.08 + 20 * 0.5 + 30 * 4) / 1e6, 12);
   });
 
   it('uses the regional or plan endpoint supplied by the caller and never rewrites an alias', async () => {

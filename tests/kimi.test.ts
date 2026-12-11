@@ -45,14 +45,18 @@ describe('Kimi native SDK contract', () => {
     expect(result.cost.status).toBe('known'); expect(result.cost.estimatedUsd).toBeCloseTo((70 * input! + 10 * cached! + 20 * write! + 30 * output!) / 1e6);
     expect(result.usageComplete).toBe(true);
   });
-  it('uses the cache lifetime counters reported in the Kimi response headers', async () => {
+  it.each([
+    [models[0], 2, 10, 0.2, 4],
+    [models[1], 4, 20, 0.2, 8],
+    [models[2], 3, 15, 0.3, 6],
+  ] as const)('uses the cache lifetime counters reported in the headers for %s', async (model, input, output, cached, longWrite) => {
     const send = async () => Response.json(response(), { headers: {
       'msh-usage-cache-write-tokens-5m': '8', 'msh-usage-cache-write-tokens-1h': '12',
     } });
-    const result = await client(send).generate({ model: models[0], messages });
+    const result = await client(send).generate({ model, messages });
     expect(result.usage).toMatchObject({ cacheWriteTokens: 20, cacheWrite1hTokens: 12 });
     expect(result.cost.status).toBe('known');
-    expect(result.cost.estimatedUsd).toBeCloseTo((70 * 2 + 10 * 0.2 + 8 * 2 + 12 * 4 + 30 * 10) / 1e6, 12);
+    expect(result.cost.estimatedUsd).toBeCloseTo((70 * input + 10 * cached + 8 * input + 12 * longWrite + 30 * output) / 1e6, 12);
   });
   it('transports the 1h TTL and applies a per-client write price override', async () => {
     let body: any;

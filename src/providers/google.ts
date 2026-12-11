@@ -1,4 +1,5 @@
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
+import type { LanguageModelUsage } from 'ai';
 import { z } from 'zod';
 import { imageModelCatalog } from '../catalog.js';
 import type { ProviderAdapter, TokenPricingContext } from '../types.js';
@@ -7,6 +8,11 @@ import { tokenCount } from './embedding-http.js';
 
 const embeddingUsage = z.object({ usageMetadata: z.object({ promptTokenCount: tokenCount }) });
 const serviceMetadata = z.object({ serviceTier: z.string() });
+const geminiUsage = z.object({
+  promptTokenCount: tokenCount.nullish(),
+  candidatesTokenCount: tokenCount.nullish(),
+  totalTokenCount: tokenCount.nullish(),
+});
 const flashPriceChange = new Set(['gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash']);
 const tieredModels = new Set([
   ...flashPriceChange, 'gemini-4-carbon', 'gemini-4-argon', 'gemini-4-neon', 'gemini-4-hydrogen',
@@ -15,6 +21,19 @@ const tieredModels = new Set([
 // Google publishes a date without a time zone. Leave the transition window unpriced.
 const earliestFlashIncrease = Date.parse('2026-12-31T10:00:00Z');
 const latestFlashIncrease = Date.parse('2027-01-01T12:00:00Z');
+
+function googleUsage(usage: LanguageModelUsage) {
+  const raw = geminiUsage.safeParse(usage.raw).data;
+  if (!raw) return {};
+  const normalized = noCacheWriteUsage(usage);
+  return {
+    ...normalized,
+    totalTokens: raw.totalTokenCount ?? (raw.promptTokenCount != null && raw.candidatesTokenCount != null ? normalized.totalTokens : undefined),
+    inputTokens: raw.promptTokenCount == null ? undefined : normalized.inputTokens,
+    uncachedInputTokens: raw.promptTokenCount == null ? undefined : normalized.uncachedInputTokens,
+    outputTokens: raw.candidatesTokenCount == null ? undefined : normalized.outputTokens,
+  };
+}
 
 const resolveTokenPricing: NonNullable<ProviderAdapter['resolveTokenPricing']> =
   (model, { providerMetadata, providerOptions, startedAt, finishedAt }): TokenPricingContext | undefined => {
@@ -47,7 +66,7 @@ export function googleAdapter(input: ProviderSettings): ProviderAdapter {
       const usage = embeddingUsage.safeParse(result.response?.body);
       return { embeddings: result.embeddings, inputTokens: result.usage?.tokens ?? usage.data?.usageMetadata.promptTokenCount };
     },
-    resolveOptions: (_, reasoning, caps) => reasoningOptions('google', reasoning, caps), normalizeUsage: noCacheWriteUsage,
+    resolveOptions: (_, reasoning, caps) => reasoningOptions('google', reasoning, caps), normalizeUsage: googleUsage,
     resolveTokenPricing,
   };
 }

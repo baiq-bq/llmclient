@@ -112,6 +112,16 @@ describe('real SDK adapters using simulated HTTP', () => {
     expect(result.cost.status).toBe('known');
     expect(result.cost.estimatedUsd).toBeCloseTo((90 * 0.15 + 10 * 0.02 + 30 * 1.25) / 1e6, 12);
   });
+  it('retains the Gemini input subtotal when the SDK defaults missing output to zero', async () => {
+    const model = LanguageModel.Gemini35FlashLite;
+    const send = async () => Response.json({
+      ...response(model, 'hello'), usageMetadata: { promptTokenCount: 100, cachedContentTokenCount: 10 },
+    });
+    const result = await client(send).generate({ model, messages });
+    expect(result.usage.outputTokens).toBeUndefined();
+    expect(result.entries[0]!.cost).toMatchObject({ status: 'partial', missing: ['output'] });
+    expect(result.cost.estimatedUsd).toBeCloseTo((90 * 0.3 + 10 * 0.03) / 1e6, 12);
+  });
   it('stacks confirmed Anthropic Fast and US inference rates, including cache', async () => {
     const model = LanguageModel.ClaudeOpus55;
     const payload = response(model, 'hello');

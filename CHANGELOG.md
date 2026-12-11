@@ -2,6 +2,13 @@
 
 The [GitHub releases](https://github.com/baiq-bq/llmclient/releases) include version-specific notes and verification details.
 
+## 0.9.0
+
+- Apply published OpenAI, Anthropic and Gemini service tier rates and eligible US or EU inference premiums. Account for scheduled OpenAI and Gemini rate changes.
+- Select the published peak or off-peak DeepSeek tariff for each attempt on the direct API.
+- Price both Kimi K3 cache lifetimes and expand Qwen cache, context and thinking-mode pricing for the Singapore pay-as-you-go endpoint.
+- Recover billable quantities from reported totals where possible and keep the priced subtotal when a usage breakdown or applicable rate is missing.
+
 ## 0.8.2
 
 - Document how to store per-attempt costs, preserve rate and usage details, and reconcile incomplete records.

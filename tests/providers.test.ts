@@ -87,6 +87,30 @@ describe('real SDK adapters using simulated HTTP', () => {
     expect(result.entries[0]).toMatchObject({ responseId: 'resp_stream', usage: { cacheWrite12hTokens: 8 }, cost: { status: 'known' } });
     expect(result.cost.estimatedUsd).toBeCloseTo(0.000511, 12);
   });
+  it.each([['priority', 2], ['default', 1]])('prices the OpenAI tier actually served: %s', async (tier, factor) => {
+    const model = LanguageModel.GPT62Sol;
+    const send = async () => Response.json({ ...response(model, 'hello'), service_tier: tier });
+    const result = await client(send).generate({ model, messages, providerOptions: { openai: { serviceTier: 'priority' } } });
+    expect(result.cost.status).toBe('known');
+    expect(result.cost.estimatedUsd).toBeCloseTo(0.000481 * factor, 12);
+  });
+  it('uses the Gemini Flex rate for each billable token category', async () => {
+    const model = LanguageModel.Gemini35FlashLite;
+    const payload = response(model, 'hello');
+    const send = async () => Response.json({ ...payload, usageMetadata: { ...payload.usageMetadata, serviceTier: 'FLEX' } });
+    const result = await client(send).generate({ model, messages, providerOptions: { google: { serviceTier: 'flex' } } });
+    expect(result.cost.status).toBe('known');
+    expect(result.cost.estimatedUsd).toBeCloseTo((90 * 0.15 + 10 * 0.02 + 30 * 1.25) / 1e6, 12);
+  });
+  it('stacks confirmed Anthropic Fast and US inference rates, including cache', async () => {
+    const model = LanguageModel.ClaudeOpus55;
+    const payload = response(model, 'hello');
+    const send = async () => Response.json({ ...payload, usage: { ...payload.usage, speed: 'fast', inference_geo: 'us' } });
+    const result = await client(send).generate({ model, messages, providerOptions: { anthropic: { speed: 'fast', inferenceGeo: 'us' } } });
+    expect(result.entries[0]!.cost.appliedPricing.tokenPricing?.tier).toBe('fast-us');
+    expect(result.cost.status).toBe('known');
+    expect(result.cost.estimatedUsd).toBeCloseTo(2.2 * (80 * 4 + 10 * 0.2 + 10 * 5 + 30 * 20) / 1e6, 12);
+  });
   it('prices both Anthropic cache lifetimes using the reported token split', async () => {
     const model = LanguageModel.ClaudeSonnet55;
     const payload = { ...response(model, 'hello'), usage: {

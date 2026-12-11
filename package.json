@@ -1,6 +1,6 @@
 {
   "name": "@baiq/llmclient",
-  "version": "0.8.2",
+  "version": "0.9.0",
   "description": "Configurable multi-provider LLM client with usage accounting, pricing overrides, tools and streaming",
   "license": "MIT",
   "author": {

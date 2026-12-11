@@ -19,7 +19,7 @@ export function kimiAdapter(input: ProviderSettings): ProviderAdapter {
 const cacheWriteDetails = z.object({ cacheWriteTokens: z.object({ ttl5m: tokenCount, ttl1h: tokenCount }).optional() });
 
 /** Read raw counters: the SDK substitutes zeros for several missing fields. */
-function kimiUsage(usage: LanguageModelUsage, providerMetadata?: Readonly<Record<string, unknown>>): Usage {
+function kimiUsage(usage: LanguageModelUsage, providerMetadata?: Readonly<Record<string, unknown>>, options?: ProviderOptions): Usage {
   const raw = usage.raw;
   const count = (value: unknown): number | undefined => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
   const detail = (value: unknown, key: string): unknown => value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined;
@@ -30,10 +30,12 @@ function kimiUsage(usage: LanguageModelUsage, providerMetadata?: Readonly<Record
   const writesByTtl = cacheWriteDetails.safeParse(providerMetadata?.moonshotai).data?.cacheWriteTokens;
   const headerWrites = writesByTtl ? writesByTtl.ttl5m + writesByTtl.ttl1h : undefined;
   const consistent = headerWrites === undefined || reportedWrites === undefined || headerWrites === reportedWrites;
-  const cacheWriteTokens = consistent ? headerWrites ?? reportedWrites : undefined;
+  const cacheWriteTokens = consistent ? headerWrites ?? reportedWrites : reportedWrites;
+  const customRetention = z.object({ promptCacheOptions: z.object({ ttl: z.literal('1h') }) }).safeParse(options?.moonshotai).success;
   return {
     inputTokens, outputTokens, cachedInputTokens, cacheWriteTokens,
     ...(consistent && writesByTtl ? { cacheWrite1hTokens: writesByTtl.ttl1h } : {}),
+    ...(!consistent || (!writesByTtl && customRetention) ? { cacheWriteUnclassifiedTokens: cacheWriteTokens } : {}),
     uncachedInputTokens: inputTokens !== undefined && cachedInputTokens !== undefined && cacheWriteTokens !== undefined
       ? Math.max(0, inputTokens - cachedInputTokens - cacheWriteTokens) : undefined,
     totalTokens: count(raw?.total_tokens) ?? (inputTokens !== undefined && outputTokens !== undefined ? inputTokens + outputTokens : undefined),

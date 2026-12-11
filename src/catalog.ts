@@ -117,10 +117,12 @@ priceDefinitions['anthropic:claude-haiku-5-5'] = {
   longContext: { minimumInputTokens: 100_001, rates: { input: 0.5, output: 2.5, cachedInput: 0.05, cacheWrite: 0.625, cacheWrite1h: 1 } },
   source: anthropicSource, version: pricingVersion,
 };
-// DeepSeek prices depend on peak/off-peak hours and Chinese public holidays.
-// Require explicit pricing rather than applying one rate to every request.
-for (const name of ['deepseek-flash', 'deepseek-v4-pro']) priceDefinitions[`deepseek:${name}`] = {
-  rates: {}, source: 'https://api-docs.deepseek.com/quick_start/pricing/', version: pricingVersion,
+// The DeepSeek adapter selects the off-peak or peak rate for each attempt.
+for (const [name, input, output, cachedInput] of [
+  ['deepseek-flash', 0.15, 0.60, 0.003], ['deepseek-v4-pro', 0.66, 1.98, 0.022],
+] as const) priceDefinitions[`deepseek:${name}`] = {
+  rates: { input, output, cachedInput }, tokenPricingRequired: true,
+  source: 'https://api-docs.deepseek.com/quick_start/pricing/', version: pricingVersion,
 };
 const googleSource = 'https://ai.google.dev/gemini-api/docs/pricing';
 priceDefinitions['google:gemini-4-argon'] = entry(googleSource, 4, 20, 0.2);
@@ -135,10 +137,15 @@ for (const [name, input, output, cached] of [['grok-4.7', 2, 6, 0.5], ['grok-4.5
 priceDefinitions['xai:grok-imagine-image'] = { rates: { image: 0.02, inputImage: 0.002 }, source: xaiSource, version: pricingVersion };
 priceDefinitions['xai:grok-imagine-image-quality'] = { rates: { image: xaiImageRates.low['1k'], inputImage: 0.01 }, source: 'https://docs.x.ai/developers/migration/imagine-image-quality-nov-2', version: pricingVersion };
 // The cache write rate without a retention suffix is for five minutes.
-for (const [name, input, output, cached, write] of [
-  ['kimi-k3.1-pro', 2, 10, 0.2, 2], ['kimi-k3.1-pro-highspeed', 4, 20, 0.2, 4], ['kimi-k3', 3, 15, 0.3, 3],
-] as const) priceDefinitions[`kimi:${name}`] = entry('https://platform.kimi.ai/docs/pricing/chat', input, output, cached, write);
-priceDefinitions['kimi:kimi-k3.1-pro']!.rates.cacheWrite1h = 4;
+for (const [name, input, output, cached, write, write1h, source] of [
+  ['kimi-k3.1-pro', 2, 10, 0.2, 2, 4, 'https://platform.kimi.ai/docs/guide/context-caching'],
+  ['kimi-k3.1-pro-highspeed', 4, 20, 0.2, 4, 8, 'https://www.kimi.ai/resources/kimi-k3-1-pro-pricing'],
+  ['kimi-k3', 3, 15, 0.3, 3, 6, 'https://www.kimi.ai/academy/best-practices-for-context-caching'],
+] as const) {
+  const pricing = entry(source, input, output, cached, write);
+  pricing.rates.cacheWrite1h = write1h;
+  priceDefinitions[`kimi:${name}`] = pricing;
+}
 function deepFreeze<T extends object>(obj: T): T {
   for (const child of Object.values(obj)) if (child && typeof child === 'object') deepFreeze(child);
   return Object.freeze(obj);

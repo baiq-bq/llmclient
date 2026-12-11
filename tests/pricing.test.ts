@@ -42,6 +42,22 @@ describe('pricing', () => {
     const result = calculateCost(resolvePricing(defaultPricing).get(id), usage);
     expect(result.estimatedUsd).toBeCloseTo(2.69); expect(result.status).toBe('known');
   });
+  it('derives missing counts from reported totals and keeps the subtotal for unclassified writes', () => {
+    const pricing = resolvePricing(defaultPricing).get(id);
+    const counts = { totalTokens: 130, outputTokens: 30, cachedInputTokens: 10, cacheWriteTokens: 20 };
+    const cost = calculateCost(pricing, counts);
+    expect(cost.status).toBe('known');
+    expect(cost.estimatedUsd).toBeCloseTo((70 * 2 + 10 * 0.2 + 20 * 2.5 + 30 * 10) / 1e6, 12);
+    const partial = calculateCost(pricing, { ...counts, cacheWriteUnclassifiedTokens: 20 });
+    expect(partial).toMatchObject({ status: 'partial', missing: ['cacheWrite'] });
+    expect(partial.estimatedUsd).toBeCloseTo((70 * 2 + 10 * 0.2 + 30 * 10) / 1e6, 12);
+  });
+  it('keeps rate components that are identical across otherwise unresolved context tiers', () => {
+    const pricing = resolvePricing(defaultPricing, { [id]: {
+      longContext: { minimumInputTokens: 100, rates: { input: 4 } },
+    } }).get(id);
+    expect(calculateCost(pricing, { outputTokens: 100 })).toMatchObject({ status: 'partial', estimatedUsd: 0.001 });
+  });
   it('merges per field, preserves zero, and records provenance', () => {
     const resolved = resolvePricing(defaultPricing, { [id]: { rates: { output: 0 }, version: 'contract-1' } }).get(id);
     expect(calculateCost(resolved, usage)).toMatchObject({ estimatedUsd: 1.69, appliedPricing: { rates: { input: 2, output: 0 }, origins: { input: 'internal', output: 'custom' }, version: 'contract-1' } });

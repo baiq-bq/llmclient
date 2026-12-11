@@ -21,6 +21,17 @@ const languageDefinitions: Record<ModelId, ModelDefinition> = {
   'google:gemini-3.8-flash': { capabilities: { ...common, maxOutputTokens: 65_536, temperature: { max: 2, withReasoning: true }, reasoning: { mode: 'level', efforts: ['low', 'medium', 'high'] } }, source: 'https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash' },
   'xai:grok-4.6': { capabilities: { ...effort, files: fileCaps(xaiImages), reasoning: { mode: 'effort', efforts: ['low', 'medium', 'high', 'xhigh'] } }, source: 'https://docs.x.ai/developers/models/grok-4.6' },
 };
+for (const [id, maxOutputTokens] of [
+  ['openai/gpt-6.2-sol', 128_000], ['anthropic/claude-sonnet-5.5', 128_000], ['google/gemini-3.8-flash', 65_536],
+] as const) {
+  languageDefinitions[`openrouter:${id}`] = {
+    capabilities: {
+      ...common, files: fileCaps(imageTypes), maxOutputTokens, reasoning: { mode: 'effort', efforts: ['low', 'medium', 'high'] },
+      ...(id === 'google/gemini-3.8-flash' ? { temperature: { max: 2, withReasoning: true } } : {}),
+    },
+    source: `https://openrouter.ai/${id}`,
+  };
+}
 // Latest public family versions and active general-purpose alternatives. Restricted models
 // remain selectable, but access is still controlled by the provider account.
 const openaiCaps = languageDefinitions['openai:gpt-6-astra']!.capabilities;
@@ -92,6 +103,9 @@ const priceDefinitions: Record<ModelId, PricingEntry> = {
   'xai:grok-imagine-image-2.0': { rates: { image: xaiImageRates.low['1k'], inputImage: 0.01 }, source: 'https://docs.x.ai/developers/models/grok-imagine-image-2.0', version: pricingVersion },
   'xai:grok-4.6': { rates: { input: 2, output: 6, cachedInput: 0.5 }, longContext: { minimumInputTokens: 200_000, rates: { input: 4, output: 12, cachedInput: 1 } }, source: 'https://docs.x.ai/developers/pricing', version: pricingVersion },
 };
+for (const id of Object.keys(languageDefinitions).filter(id => id.startsWith('openrouter:'))) {
+  priceDefinitions[id as ModelId] = { rates: {}, source: 'https://openrouter.ai/docs/cookbook/administration/usage-accounting', version: pricingVersion };
+}
 const entry = (source: string, input: number, output: number, cachedInput: number, cacheWrite?: number): PricingEntry => ({ rates: { input, output, cachedInput, ...(cacheWrite !== undefined ? { cacheWrite } : {}) }, source, version: pricingVersion });
 for (const [name, input, output, cached] of [
   ['gpt-6.2-astra', 8, 40, 0.4], ['gpt-6.2-sol', 2, 10, 0.1], ['gpt-6-astra', 10, 50, 1],

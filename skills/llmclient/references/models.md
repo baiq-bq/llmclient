@@ -17,6 +17,7 @@ Use the installed `modelCatalog`, `imageModelCatalog`, `embeddingModelCatalog` a
 | DeepSeek | `providers/deepseek` | `@ai-sdk/deepseek` | `DeepSeekFlash` for text and vision, `DeepSeekV4Pro` for text |
 | Kimi | `providers/kimi` | `@ai-sdk/moonshotai` | `KimiK31Pro` for text and vision, `KimiK31ProHighspeed` for latency-sensitive work |
 | Qwen | `providers/qwen` | `@ai-sdk/alibaba` | `Qwen4Max` for reasoning, `Qwen4_35BA3B` for low-cost text and vision, `Qwen37Plus` for balanced workloads, `Qwen38Flash` for fast responses |
+| OpenRouter | `providers/openrouter` | `@openrouter/ai-sdk-provider` | `OpenRouterGPT62Sol`, `OpenRouterClaudeSonnet55`, `OpenRouterGemini38Flash`. [Use OpenRouter routes and record the billed amount](https://github.com/baiq-bq/llmclient#openrouter) |
 | Voyage AI | `providers/voyage` | Direct HTTP | `Voyage4Lite` for indexing, `Voyage4` for queries in the same space at matching dimensions |
 | DeepInfra | `providers/deepinfra` | Direct HTTP | `Qwen3Embedding8B` for multilingual embeddings |
 

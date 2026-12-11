@@ -2,6 +2,11 @@
 
 The [GitHub releases](https://github.com/baiq-bq/llmclient/releases) include version-specific notes and verification details.
 
+## 0.10.0
+
+- Add OpenRouter as an optional language model provider and record its reported charge per attempt and operation. Preserve decimal precision and expose billed ticks where representable.
+- Include a consumer-agent guide for choosing direct providers or OpenRouter and recording per-attempt costs.
+
 ## 0.9.0
 
 - Apply published OpenAI, Anthropic and Gemini service tier rates and eligible US or EU inference premiums. Account for scheduled OpenAI and Gemini rate changes.

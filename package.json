@@ -1,6 +1,6 @@
 {
   "name": "@baiq/llmclient",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Configurable multi-provider LLM client with usage accounting, pricing overrides, tools and streaming",
   "license": "MIT",
   "author": {
@@ -126,6 +126,16 @@
         "types": "./dist/providers/qwen.d.cts",
         "default": "./dist/providers/qwen.cjs"
       }
+    },
+    "./providers/openrouter": {
+      "import": {
+        "types": "./dist/providers/openrouter.d.ts",
+        "default": "./dist/providers/openrouter.js"
+      },
+      "require": {
+        "types": "./dist/providers/openrouter.d.cts",
+        "default": "./dist/providers/openrouter.cjs"
+      }
     }
   },
   "publishConfig": {
@@ -153,7 +163,8 @@
     "@ai-sdk/google": "^4.0.137",
     "@ai-sdk/moonshotai": "^3.0.79",
     "@ai-sdk/openai": "^4.0.83",
-    "@ai-sdk/xai": "^5.0.14"
+    "@ai-sdk/xai": "^5.0.14",
+    "@openrouter/ai-sdk-provider": "^3.1.0"
   },
   "peerDependenciesMeta": {
     "@ai-sdk/openai": {
@@ -176,6 +187,9 @@
     },
     "@ai-sdk/alibaba": {
       "optional": true
+    },
+    "@openrouter/ai-sdk-provider": {
+      "optional": true
     }
   },
   "devDependencies": {
@@ -190,6 +204,7 @@
     "semver": "7.8.6",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "@openrouter/ai-sdk-provider": "3.1.0"
   }
 }

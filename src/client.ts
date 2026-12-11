@@ -199,6 +199,8 @@ export class LlmClient<const O extends LlmClientOptions = LlmClientOptions> {
             ledger.record(adapter!.normalizeUsage?.(event.usage, event.providerMetadata, providerOptions) ?? normalizeUsage(event.usage), {
               responseId: event.responseId,
               billedUsdTicks: adapter!.readBilledUsdTicks?.(event.providerMetadata, event.usage),
+              billedUsd: adapter!.readBilledUsd?.(event.providerMetadata, event.usage),
+              expectsBilledUsd: !!adapter!.readBilledUsd,
               tokenPricing: tokenPricing(event.usage, event.providerMetadata),
             });
             recorded = true;
@@ -244,7 +246,9 @@ export class LlmClient<const O extends LlmClientOptions = LlmClientOptions> {
         } catch (error) {
           if (NoObjectGeneratedError.isInstance(error)) {
             if (!recorded && error.usage) ledger.record(adapter!.normalizeUsage?.(error.usage, undefined, providerOptions) ?? normalizeUsage(error.usage), {
-              responseId: error.response?.id, billedUsdTicks: adapter!.readBilledUsdTicks?.(undefined, error.usage), tokenPricing: tokenPricing(error.usage),
+              responseId: error.response?.id, billedUsdTicks: adapter!.readBilledUsdTicks?.(undefined, error.usage),
+              billedUsd: adapter!.readBilledUsd?.(undefined, error.usage), expectsBilledUsd: !!adapter!.readBilledUsd,
+              tokenPricing: tokenPricing(error.usage),
             });
             if (error.text !== undefined) captureOutput(error.text);
           }

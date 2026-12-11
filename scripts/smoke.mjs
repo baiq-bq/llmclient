@@ -12,7 +12,7 @@ for (const mod of [esm, cjs]) {
   const many = await client.embedMany({ model: mod.EmbeddingModel.Mock, values: ['test'] });
   assert.deepEqual(many.embeddings, [embedding.embedding]);
 }
-for (const name of ['openai', 'anthropic', 'google', 'xai', 'deepseek', 'kimi', 'voyage', 'deepinfra', 'qwen']) {
+for (const name of ['openai', 'anthropic', 'google', 'xai', 'deepseek', 'kimi', 'voyage', 'deepinfra', 'qwen', 'openrouter']) {
   await import(`../dist/providers/${name}.js`);
   createRequire(import.meta.url)(`../dist/providers/${name}.cjs`);
 }

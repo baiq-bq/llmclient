@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { calculateCost, defaultPricing, resolvePricing, LanguageModel } from '../src/index.js';
+import { calculateCost, defaultPricing, resolvePricing, ImageModel, LanguageModel } from '../src/index.js';
 import type { Usage } from '../src/index.js';
 const usage: Usage = { inputTokens: 1_000_000, uncachedInputTokens: 700_000, cachedInputTokens: 200_000, cacheWriteTokens: 100_000, outputTokens: 100_000, reasoningTokens: 50_000 };
 const id = LanguageModel.ClaudeSonnet5;
 describe('pricing', () => {
   it.each([
+    [LanguageModel.GPT63Astra, 272_000, 8, 40, 0.4, 10],
+    [LanguageModel.GPT63Astra, 272_001, 16, 60, 0.8, 20],
     [LanguageModel.GPT62Astra, 272_000, 8, 40, 0.4, 10],
     [LanguageModel.GPT62Astra, 272_001, 16, 60, 0.8, 20],
     [LanguageModel.GPT62Sol, 272_000, 2, 10, 0.1, 2.5],
@@ -89,6 +91,29 @@ describe('pricing', () => {
   });
   it('does not select a context tier when input usage is missing', () => {
     expect(calculateCost(resolvePricing(defaultPricing).get('xai:grok-4.6'), { outputTokens: 100 })).toMatchObject({ status: 'unknown', estimatedUsd: null });
+  });
+  it('prices scheduled writes once and preserves a zero write override', () => {
+    const model = LanguageModel.Gemini4Carbon;
+    const tier = { tier: 'flex', multiplier: 0.5, cacheWriteRate: 5 };
+    const counts = { inputTokens: 100, cachedInputTokens: 10, cacheWriteTokens: 20, outputTokens: 30 };
+    for (const rate of [undefined, 0]) {
+      const pricing = resolvePricing(defaultPricing, { [model]: { rates: { cacheWrite: rate } } }).get(model);
+      const cost = calculateCost(pricing, counts, tier);
+      expect(cost.status).toBe('known');
+      expect(cost.estimatedUsd).toBeCloseTo((70 * 2 + 10 * 0.1 + 20 * (rate ?? 2.5) + 30 * 10) / 1e6, 12);
+    }
+  });
+  it('recovers image token counts from totals without treating mixed output as image only', () => {
+    const prices = resolvePricing(defaultPricing);
+    const counts = { images: 1, totalTokens: 300, imageInputTokens: 80 };
+    for (const split of [{ inputTokens: 100 }, { outputTokens: 200 }]) {
+      const cost = calculateCost(prices.get(ImageModel.GPTImage2), { ...counts, ...split });
+      expect(cost.status).toBe('known');
+      expect(cost.estimatedUsd).toBeCloseTo(0.00674, 12);
+    }
+    const partial = calculateCost(prices.get(ImageModel.GeminiNanoBanana3), { ...counts, outputTokens: 200 });
+    expect(partial.status).toBe('partial');
+    expect(partial.estimatedUsd).toBeCloseTo(0.00015, 12);
   });
   it('calculates image rates in dollars per image', () => {
     expect(calculateCost(resolvePricing(defaultPricing).get('xai:grok-imagine-image-2.0'), { images: 2, inputImages: 3 })).toMatchObject({ status: 'known', estimatedUsd: 0.11 });

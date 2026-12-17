@@ -162,9 +162,16 @@ export class LlmClient<const O extends LlmClientOptions = LlmClientOptions> {
         providerOptions.openai = { ...providerOptions.openai, strictJsonSchema: !modelId!.startsWith('ft:') && supportsStrictOpenAI(output.schema) };
       }
       let startedAt = 0;
-      const tokenPricing = (usage: LanguageModelUsage, providerMetadata?: Readonly<Record<string, unknown>>) => adapter!.resolveTokenPricing?.(modelId!, {
-        usage, providerMetadata, providerOptions, startedAt, finishedAt: Date.now(),
-      });
+      const recordUsage = (usage: LanguageModelUsage, responseId?: string, providerMetadata?: Readonly<Record<string, unknown>>) => {
+        const tokenPricing = adapter!.resolveTokenPricing?.(modelId!, {
+          usage, providerMetadata, providerOptions, startedAt, finishedAt: Date.now(),
+        });
+        ledger.record(adapter!.normalizeUsage?.(usage, providerMetadata, providerOptions, tokenPricing) ?? normalizeUsage(usage), {
+          responseId, tokenPricing, expectsBilledUsd: !!adapter!.readBilledUsd,
+          billedUsdTicks: adapter!.readBilledUsdTicks?.(providerMetadata, usage),
+          billedUsd: adapter!.readBilledUsd?.(providerMetadata, usage),
+        });
+      };
       const captureOutput = (text: string) => {
         outputCharacters = text.length;
         repairContext = lastFinishReason === 'length' ? 'omitted_truncated_output' : text.length > this.retries.maxRepairCharacters ? 'omitted_oversized_output' : text.length ? 'complete_output' : 'unavailable';
@@ -196,13 +203,7 @@ export class LlmClient<const O extends LlmClientOptions = LlmClientOptions> {
           onLanguageModelCallEnd: (event: { finishReason: string; usage: LanguageModelUsage; responseId: string; providerMetadata?: Readonly<Record<string, unknown>>; content: readonly { type: string; text?: string }[] }) => {
             if (budget.signal.aborted) return;
             lastFinishReason = event.finishReason;
-            ledger.record(adapter!.normalizeUsage?.(event.usage, event.providerMetadata, providerOptions) ?? normalizeUsage(event.usage), {
-              responseId: event.responseId,
-              billedUsdTicks: adapter!.readBilledUsdTicks?.(event.providerMetadata, event.usage),
-              billedUsd: adapter!.readBilledUsd?.(event.providerMetadata, event.usage),
-              expectsBilledUsd: !!adapter!.readBilledUsd,
-              tokenPricing: tokenPricing(event.usage, event.providerMetadata),
-            });
+            recordUsage(event.usage, event.responseId, event.providerMetadata);
             recorded = true;
             captureOutput(event.content.filter(p => p.type === 'text').map(p => p.text ?? '').join(''));
           },
@@ -245,11 +246,7 @@ export class LlmClient<const O extends LlmClientOptions = LlmClientOptions> {
           return { ...ledger.snapshot(), model: request.model!, provider: adapter!.id, text: result.text, finishReason: result.finishReason, messages: result.responseMessages, toolCalls, toolResults, ...(output ? { object } : {}) };
         } catch (error) {
           if (NoObjectGeneratedError.isInstance(error)) {
-            if (!recorded && error.usage) ledger.record(adapter!.normalizeUsage?.(error.usage, undefined, providerOptions) ?? normalizeUsage(error.usage), {
-              responseId: error.response?.id, billedUsdTicks: adapter!.readBilledUsdTicks?.(undefined, error.usage),
-              billedUsd: adapter!.readBilledUsd?.(undefined, error.usage), expectsBilledUsd: !!adapter!.readBilledUsd,
-              tokenPricing: tokenPricing(error.usage),
-            });
+            if (!recorded && error.usage) recordUsage(error.usage, error.response?.id);
             if (error.text !== undefined) captureOutput(error.text);
           }
           const failure = lastFinishReason === 'content-filter' ? new LlmError('CONTENT_FILTERED') : output && lastFinishReason === 'length' ? new LlmError('TRUNCATED_OUTPUT', { retryable: true }) : classify(error, budget);

@@ -84,7 +84,14 @@ export class Ledger {
     const usesBilledTotal = billedUsd !== undefined && costs.every(c => c.estimatedUsd === Number(c.billedUsd));
     return {
       attemptCount: this.attemptCount, usage,
-      usageComplete: this.entries.length > 0 && this.entries.every(e => ((e.usage.images ?? 0) > 0 || (e.usage.inputTokens !== undefined && e.usage.outputTokens !== undefined))),
+      usageComplete: this.entries.length > 0 && this.entries.every(({ usage, cost }) => {
+        const { rates, tokenPricing } = cost.appliedPricing;
+        if (tokenPricing?.cacheWriteRate !== undefined && usage.cacheWriteTokens === undefined) return false;
+        if ((usage.images ?? 0) > 0 && rates.imageOutput === undefined) return true;
+        if (usage.images !== undefined && (usage.imageOutputTokens === undefined ||
+            (rates.imageInput !== undefined && usage.imageInputTokens === undefined))) return false;
+        return usage.inputTokens !== undefined && usage.outputTokens !== undefined;
+      }),
       cost: {
         currency: 'USD', status, estimatedUsd: usesBilledTotal ? Number(billedUsd) : known.length ? known.reduce((a, b) => a + b, 0) : null,
         ...(billedUsd !== undefined ? { billedUsd } : {}),

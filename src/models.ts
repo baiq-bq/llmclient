@@ -2,6 +2,8 @@
 export const Provider = Object.freeze({ OpenAI: 'openai', Anthropic: 'anthropic', Google: 'google', XAI: 'xai', DeepSeek: 'deepseek', Kimi: 'kimi', Qwen: 'qwen', OpenRouter: 'openrouter', Mock: 'mock' } as const);
 export type BuiltinProvider = typeof Provider[keyof typeof Provider];
 export const LanguageModel = Object.freeze({
+  GPT63Astra: 'openai:gpt-6.3-astra',
+  OpenRouterGPT63Astra: 'openrouter:openai/gpt-6.3-astra',
   OpenRouterGPT62Sol: 'openrouter:openai/gpt-6.2-sol',
   OpenRouterClaudeSonnet55: 'openrouter:anthropic/claude-sonnet-5.5',
   OpenRouterGemini38Flash: 'openrouter:google/gemini-3.8-flash',

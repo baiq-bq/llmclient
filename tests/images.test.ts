@@ -45,6 +45,18 @@ describe('image generation', () => {
     expect(result.cost.status).toBe('known');
     expect(result.cost.estimatedUsd).toBeCloseTo(0.0028275, 12);
   });
+  it('retains the Google input and thinking subtotal when image output counts are missing', async () => {
+    const send = async () => Response.json({
+      candidates: [{ content: { role: 'model', parts: [{ inlineData: { mimeType: 'image/png', data: png.toString('base64') } }] }, finishReason: 'STOP' }],
+      usageMetadata: { promptTokenCount: 10, thoughtsTokenCount: 5 },
+    });
+    const result = await createLlmClient({ providers: [googleAdapter({ apiKey: 'synthetic' })], fetch: send })
+      .generateImage({ model: ImageModel.GeminiNanoBanana3, prompt: 'test' });
+    expect(result.cost.status).toBe('partial');
+    expect(result.cost.estimatedUsd).toBeCloseTo((10 * 1.5 + 5 * 7.5) / 1e6, 12);
+    expect(result.usage.totalTokens).toBeUndefined();
+    expect(result.usageComplete).toBe(false);
+  });
   it('prices OpenAI image edits by input modality and output tokens', async () => {
     const send = async () => Response.json({ data: [{ b64_json: png.toString('base64') }], usage: {
       input_tokens: 100, input_tokens_details: { text_tokens: 20, image_tokens: 80 }, output_tokens: 200, total_tokens: 300,

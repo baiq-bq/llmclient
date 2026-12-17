@@ -1,6 +1,6 @@
 {
   "name": "@baiq/llmclient",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Configurable multi-provider LLM client with usage accounting, pricing overrides, tools and streaming",
   "license": "MIT",
   "author": {
@@ -143,7 +143,7 @@
   },
   "scripts": {
     "build": "tsup",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "node node_modules/typescript7/bin/tsc --noEmit",
     "test": "vitest run",
     "check": "npm run typecheck && npm test && npm run build && node scripts/smoke.mjs",
     "prepack": "npm run build",
@@ -153,7 +153,7 @@
     "check:release": "node scripts/check-release.mjs"
   },
   "dependencies": {
-    "ai": "7.1.4",
+    "ai": "7.1.11",
     "zod": "^4.6.7"
   },
   "peerDependencies": {
@@ -193,18 +193,19 @@
     }
   },
   "devDependencies": {
-    "@ai-sdk/alibaba": "2.0.102",
-    "@ai-sdk/anthropic": "4.0.119",
-    "@ai-sdk/deepseek": "3.0.97",
-    "@ai-sdk/google": "4.0.137",
-    "@ai-sdk/moonshotai": "3.0.103",
-    "@ai-sdk/openai": "4.0.133",
-    "@ai-sdk/xai": "5.0.60",
-    "@types/node": "^24.19.4",
+    "@ai-sdk/alibaba": "2.0.107",
+    "@ai-sdk/anthropic": "4.0.124",
+    "@ai-sdk/deepseek": "3.0.101",
+    "@ai-sdk/google": "4.0.144",
+    "@ai-sdk/moonshotai": "3.0.107",
+    "@ai-sdk/openai": "4.0.139",
+    "@ai-sdk/xai": "5.0.66",
+    "@openrouter/ai-sdk-provider": "3.1.0",
+    "@types/node": "^24.19.5",
     "semver": "7.8.6",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.2",
-    "@openrouter/ai-sdk-provider": "3.1.0"
+    "typescript7": "npm:typescript@^7.0.2",
+    "vitest": "^5.1.2"
   }
 }

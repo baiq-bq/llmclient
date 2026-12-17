@@ -81,6 +81,10 @@ export function calculateCost(pricing: ResolvedPricing | undefined, usage: Usage
       }
     }
   }
+  if (tokenPricing?.cacheWriteRate != null && appliedPricing.origins.cacheWrite !== 'custom') {
+    rates.cacheWrite = tokenPricing.cacheWriteRate;
+    appliedPricing.origins.cacheWrite = 'internal';
+  }
   const multiplier = tokenPricing ? validRate(tokenPricing.multiplier) : pricing?.entry.tokenPricingRequired ? null : 1;
   const cachedMultiplier = tokenPricing?.cachedInputMultiplier === undefined ? multiplier : validRate(tokenPricing.cachedInputMultiplier);
   const cachedInputFallback = pricing?.entry.cachedInputFallback !== false && !cachedInputRateExists;
@@ -99,25 +103,34 @@ export function calculateCost(pricing: ResolvedPricing | undefined, usage: Usage
     if (tokens === undefined || rate === undefined) { missing.push(name); return; }
     sum += tokens * rate / (name === 'image' || name === 'inputImage' ? 1 : 1_000_000); known++;
   };
+  const output = usage.outputTokens ?? remainder(usage.totalTokens, input);
   const cached = usage.cachedInputTokens ?? remainder(input, combine(usage.uncachedInputTokens, usage.cacheWriteTokens));
   const writes = usage.cacheWriteTokens ?? remainder(input, combine(usage.uncachedInputTokens, cached));
   const uncached = usage.uncachedInputTokens ?? remainder(input, combine(cached, writes));
   if (usage.images !== undefined) {
     if (rates.imageOutput !== undefined && rates.image === undefined && rates.inputImage === undefined) {
-      if (rates.imageInput === undefined) add('input', usage.inputTokens, rates.input);
+      if (rates.imageInput === undefined) add('input', input, rates.input);
       else {
-        add('input', remainder(usage.inputTokens, usage.imageInputTokens), rates.input);
+        add('input', remainder(input, usage.imageInputTokens), rates.input);
         add('imageInput', usage.imageInputTokens, rates.imageInput);
       }
-      if (rates.output !== undefined) add('output', remainder(usage.outputTokens, usage.imageOutputTokens), rates.output);
-      add('imageOutput', usage.imageOutputTokens, rates.imageOutput);
+      if (rates.output !== undefined) {
+        const text = remainder(output, usage.imageOutputTokens);
+        add('output', text, rates.output);
+        if (text === undefined && usage.reasoningTokens) add('output', usage.reasoningTokens, rates.output);
+      }
+      add('imageOutput', usage.imageOutputTokens ?? (rates.output === undefined ? output : undefined), rates.imageOutput);
     } else {
       add('image', usage.images, rates.image);
       add('inputImage', usage.inputImages, rates.inputImage);
     }
     return { currency: 'USD', status: missing.length ? (known ? 'partial' : 'unknown') : 'known', estimatedUsd: missing.length === 0 || known ? sum : null, missing, appliedPricing };
   }
-  add('input', uncached, rates.input);
+  // With paid Gemini writes, the base input charge is certain even when the SDK
+  // omits the write split. Keep the surcharge unresolved and respect custom rates.
+  const baseOnly = tokenPricing?.cacheWriteRate !== undefined && writes === undefined &&
+    appliedPricing.origins.input === 'internal' && appliedPricing.origins.cacheWrite !== 'custom';
+  add('input', baseOnly ? remainder(input, cached) : uncached, rates.input);
   const explicitCachedInput = usage.explicitCachedInputTokens ?? 0;
   add('cachedInput', remainder(cached, explicitCachedInput), rates.cachedInput ?? (cachedInputFallback ? rates.input : undefined));
   add('cachedInputExplicit', explicitCachedInput, rates.cachedInputExplicit);
@@ -129,11 +142,14 @@ export function calculateCost(pricing: ResolvedPricing | undefined, usage: Usage
   if (unclassifiedWrites > 0 && !missing.includes('cacheWrite')) missing.push('cacheWrite');
   add('cacheWrite1h', cacheWrite1h, rates.cacheWrite1h);
   add('cacheWrite12h', cacheWrite12h, rates.cacheWrite12h);
-  const output = usage.outputTokens ?? remainder(usage.totalTokens, input);
   const thinkingOutputRate = appliedPricing.origins.output === 'custom' && appliedPricing.origins.thinkingOutput !== 'custom'
     ? rates.output : rates.thinkingOutput;
-  if (thinkingOutputRate === undefined || thinkingOutputRate === rates.output) add('output', output, rates.output);
-  else {
+  if (thinkingOutputRate === undefined || thinkingOutputRate === rates.output) {
+    add('output', output, rates.output);
+    if (output === undefined && usage.reasoningTokens && rates.output !== undefined) {
+      add('output', usage.reasoningTokens, rates.output);
+    }
+  } else {
     add('output', output === 0 ? 0 : remainder(output, usage.thinkingOutputTokens), rates.output);
     if (usage.thinkingOutputTokens !== undefined) add('thinkingOutput', usage.thinkingOutputTokens, thinkingOutputRate);
   }

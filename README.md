@@ -68,14 +68,14 @@ With Yarn Plug'n'Play, run `yarn unplug @baiq-bq/llmclient` and copy the skill f
 
 | Provider | Adapter import suffix | SDK to install | Representative text models |
 | --- | --- | --- | --- |
-| OpenAI | `providers/openai` | `@ai-sdk/openai` | GPT-6.2 Sol, GPT-6.2 Astra, GPT-6.1 Terra, GPT-6 Luna |
+| OpenAI | `providers/openai` | `@ai-sdk/openai` | GPT-6.2 Sol, GPT-6.3 Astra, GPT-6.1 Terra, GPT-6 Luna |
 | Anthropic | `providers/anthropic` | `@ai-sdk/anthropic` | Claude Sonnet 5.5, Opus 5.5, Haiku 5.5, Fable 5.2 |
 | Google | `providers/google` | `@ai-sdk/google` | Gemini 4 Hydrogen, Neon and Carbon |
 | xAI | `providers/xai` | `@ai-sdk/xai` | Grok 4.7, 4.6 and Build 0.1 |
 | DeepSeek | `providers/deepseek` | `@ai-sdk/deepseek` | DeepSeek Flash and V4 Pro |
 | Qwen (Alibaba Cloud Model Studio) | `providers/qwen` | `@ai-sdk/alibaba` | Qwen4 Max, Qwen4 35B A3B, Qwen3.8 Max and Flash |
 | Kimi (Moonshot AI) | `providers/kimi` | `@ai-sdk/moonshotai` | Kimi K3.1 Pro, Highspeed and K3 |
-| OpenRouter | `providers/openrouter` | `@openrouter/ai-sdk-provider` | GPT-6.2 Sol, Claude Sonnet 5.5 and Gemini 3.8 Flash |
+| OpenRouter | `providers/openrouter` | `@openrouter/ai-sdk-provider` | GPT-6.3 Astra, GPT-6.2 Sol, Claude Sonnet 5.5 and Gemini 3.8 Flash |
 
 Use the installed package's `LanguageModel` and `ImageModel` constants for exact IDs and TypeScript autocomplete. Use `client.listModels()` to inspect supported operations, reasoning levels, file constraints and which providers are configured. Catalog inclusion does not establish provider account access or regional availability. For example, Claude Mythos requires approval, and preview or older aliases can change upstream.
 
@@ -103,6 +103,7 @@ const client = createLlmClient({
 const messages = [{ role: 'user' as const, content: 'Summarize this project in one sentence.' }];
 
 for (const model of [
+  LanguageModel.OpenRouterGPT63Astra,      // openrouter:openai/gpt-6.3-astra
   LanguageModel.OpenRouterGPT62Sol,        // openrouter:openai/gpt-6.2-sol
   LanguageModel.OpenRouterClaudeSonnet55,  // openrouter:anthropic/claude-sonnet-5.5
   LanguageModel.OpenRouterGemini38Flash,  // openrouter:google/gemini-3.8-flash
@@ -379,11 +380,11 @@ Reconcile provider spending at the granularity available from the billing report
 
 ## Text model pricing
 
-Standard on-demand rates in USD per million tokens. Snapshot reviewed on **2026-12-11**. A dash means that the package does not apply a rate for that field. The table shows base rates. The cost recorder applies supported billing adjustments and records them on each attempt in `cost.appliedPricing.tokenPricing`. Account-specific charges and discounts can require verified overrides or invoice reconciliation.
+Standard on-demand rates in USD per million tokens. Snapshot reviewed on **2026-12-17**. A dash means that the package does not apply a rate for that field. The table shows base rates. The cost recorder applies supported billing adjustments and records them on each attempt in `cost.appliedPricing.tokenPricing`. Account-specific charges and discounts can require verified overrides or invoice reconciliation.
 
 | Provider and models | Input | Output | Cache read | Cache write |
 | --- | ---: | ---: | ---: | ---: |
-| OpenAI GPT-6.2 Astra | 8 | 40 | 0.4 | 10 |
+| OpenAI GPT-6.3 Astra, GPT-6.2 Astra | 8 | 40 | 0.4 | 10 |
 | OpenAI GPT-6.2 Sol | 2 | 10 | 0.1 | 2.5 |
 | OpenAI GPT-6 Astra | 10 | 50 | 1 | 12.5 |
 | OpenAI GPT-6.1 Sol | 2 | 10 | 0.1 | 2.5 |
@@ -412,18 +413,27 @@ Standard on-demand rates in USD per million tokens. Snapshot reviewed on **2026-
 | Kimi K3.1 Pro | 2 | 10 | 0.2 | 2 |
 | Kimi K3.1 Pro Highspeed | 4 | 20 | 0.2 | 4 |
 | Kimi K3 | 3 | 15 | 0.3 | 3 |
-| DeepSeek Flash and V4 Pro | Variable | Variable | Variable | — |
+| DeepSeek Flash, off-peak | 0.15 | 0.60 | 0.003 | — |
+| DeepSeek Flash, peak | 0.30 | 1.20 | 0.006 | — |
+| DeepSeek V4 Pro, off-peak | 0.66 | 1.98 | 0.022 | — |
+| DeepSeek V4 Pro, peak | 1.32 | 3.96 | 0.044 | — |
+| Qwen4 Max, Singapore (5-minute write) | 1.50 | 4.50 | 0.075 | 1.875 |
+| Qwen4 35B A3B, Singapore (5-minute write) | 0.06 | 0.36 | 0.003 | 0.075 |
 | Mock | 0 | 0 | 0 | 0 |
 
-Long-context tiers apply per request for applicable OpenAI, Anthropic Haiku 5.5, Gemini 3.1 Pro Preview and xAI models. Inspect `defaultPricing` for exact thresholds and rates. OpenAI's write rate in the table is for 30 minutes. The 12-hour rate is 2.5 times uncached input. The Anthropic write rate in the table is for five minutes. The one-hour rate is twice uncached input. Both longer rates apply when the provider reports that token split. Kimi uses the reported cache lifetime when available. Google routes Gemini 3.7 Flash to 3.8 Flash and 3.5 Flash to 3.6 Flash. On December 15, 2026, Google will start routing Gemini 4 Argon to 4 Carbon. Google documents standard rates of $1.50 input, $7.50 output and $0.15 cached input for Gemini 3.8 and 3.6 Flash from January 1, 2027. The adapter applies the new rates after the published transition. The start time is ambiguous because Google gives a date without a time zone. The adapter leaves the affected rate unavailable on attempts within that transition window. [Google deprecations](https://aistudio.google.com/docs/deprecations)
+Long-context tiers apply per request for applicable OpenAI, Anthropic Haiku 5.5, Gemini 3.1 Pro Preview and xAI models. Inspect `defaultPricing` for exact thresholds and rates. OpenAI's write rate in the table is for 30 minutes. The 12-hour rate is 2.5 times uncached input. The Anthropic write rate in the table is for five minutes. The one-hour rate is twice uncached input. Both longer rates apply when the provider reports that token split. Kimi uses the reported cache lifetime when available. Google routes Gemini 3.7 Flash to 3.8 Flash and 3.5 Flash to 3.6 Flash. Since December 15, 2026, Google routes Gemini 4 Argon to 4 Carbon. Google documents standard rates of $1.50 input, $7.50 output and $0.15 cached input for Gemini 3.8 and 3.6 Flash from January 1, 2027. The adapter applies the new rates after the published transition. The start time is ambiguous because Google gives a date without a time zone. The adapter leaves the affected rate unavailable on attempts within that transition window. [Google deprecations](https://aistudio.google.com/docs/deprecations)
 
-On native DeepSeek endpoints, the adapter uses the published rate band for the attempt. Flash costs $0.15 / $0.60 / $0.003 per million input / output / cache-read tokens off-peak and $0.30 / $1.20 / $0.006 at peak. V4 Pro costs $0.66 / $1.98 / $0.022 off-peak and $1.32 / $3.96 / $0.044 at peak. Peak hours are 01:00–04:00 and 06:00–10:00 UTC on weekdays, excluding Chinese public holidays. The adapter includes the verified 2026 and 2027 holiday schedules. Use an override if a band cannot be resolved, for example when a call crosses the boundary or uses a proxy with its own rates.
+[GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) supports Fast at twice the standard rates. Above 272,000 input tokens, standard rates for the entire call are $16 input, $60 output, $0.80 cache read and $20 / $40 for 30-minute / 12-hour writes per million tokens. The GPT-6.2 Astra and Sol Ultrafast promotion (3× until March 1, 2027, Pacific time, then 6×) applies only to those two models.
+
+[Gemini 4 cache writes](https://aistudio.google.com/docs/caching#gemini-4-caching-pricing-changes) become billable on January 12, 2027 at 1.25× the service tier input rate. Standard rates per million writes are $5 for Carbon and Argon, $3.75 for Neon and $1.875 for Hydrogen. The adapter leaves the write rate unresolved across the date transition. When the SDK omits the write count, the estimate retains the standard input component at the applicable tier and flags the missing surcharge as `cacheWrite`. Reconcile that subtotal against billing. Custom rates can require the full split.
+
+On native DeepSeek endpoints, the adapter uses the published rate band for the attempt. The `deepseek-flash` ID now serves V4.1-Flash-1214. Peak hours are 01:00–04:00 and 06:00–10:00 UTC on weekdays, excluding Chinese public holidays. The adapter includes the verified 2026 and 2027 holiday schedules. Use an override if a band cannot be resolved, for example when a call crosses the boundary or uses a proxy with its own rates.
 
 OpenAI applies supported Fast, Flex and Ultrafast rates using the returned service tier, and applies the published premium for eligible models on the US and EU processing endpoints. Anthropic applies confirmed Fast rates and the US inference premium. Gemini uses the confirmed Flex or Priority tier when supported by the model. The xAI token estimate includes the US endpoint premium when the billed amount is unavailable. [OpenAI service tiers](https://developers.openai.com/api/docs/pricing) · [Anthropic Fast mode](https://platform.claude.com/docs/en/build-with-claude/fast-mode) · [Google service tier pricing](https://aistudio.google.com/docs/pricing)
 
 Official pricing: [OpenAI](https://developers.openai.com/api/docs/pricing), [Anthropic](https://platform.claude.com/docs/en/about-claude/pricing), [Google](https://aistudio.google.com/docs/pricing), [xAI](https://docs.x.ai/developers/pricing), [DeepSeek](https://api-docs.deepseek.com/quick_start/pricing/) and [Kimi](https://platform.kimi.ai/docs/pricing/chat).
 
-**Qwen on Alibaba Cloud Model Studio.** The December 11, 2026 snapshot uses standard Singapore pay-as-you-go rates where verified. Qwen4 Max is $1.50 input, $4.50 output, $0.075 cache read, $1.875 five-minute cache write and $3 one-hour cache write per million tokens, Qwen3.8 Max is $2 and $6, and Qwen3.8 Flash and Omni Flash are $0.15 input, $0.47 output and $0.016 cache read per million tokens. Qwen3.8 Max implicit cache reads are $0.25, explicit reads are $0.17 and explicit writes are $2.50. Flash explicit cache creation is $0.20. Qwen4 35B A3B is $0.06 input, $0.36 output, $0.003 cache read, $0.075 for five-minute cache writes and $0.12 for one-hour writes. Qwen3.7 Plus starts at $0.40 input and $1.60 output. Flash, Plus, VL and Coder tiers vary by model and input count. Qwen Plus uses a separate output rate for thinking mode. Modality-dependent rates and unverified regional or Token Plan rates can require overrides. The known subtotal is retained when a rate is unavailable. [Model Studio prices](https://www.alibabacloud.com/help/en/model-studio/model-pricing) · [Cache billing](https://www.alibabacloud.com/help/en/model-studio/context-cache)
+**Qwen on Alibaba Cloud Model Studio.** The December 17, 2026 snapshot uses standard Singapore pay-as-you-go rates where verified. Qwen4 Max is $1.50 input, $4.50 output, $0.075 cache read, $1.875 five-minute cache write and $3 one-hour cache write per million tokens, Qwen3.8 Max is $2 and $6, and Qwen3.8 Flash and Omni Flash are $0.15 input, $0.47 output and $0.016 cache read per million tokens. Qwen3.8 Max implicit cache reads are $0.25, explicit reads are $0.17 and explicit writes are $2.50. Flash explicit cache creation is $0.20. Qwen4 35B A3B is $0.06 input, $0.36 output, $0.003 cache read, $0.075 for five-minute cache writes and $0.12 for one-hour writes. Qwen3.7 Plus starts at $0.40 input and $1.60 output. Flash, Plus, VL and Coder tiers vary by model and input count. Qwen Plus uses a separate output rate for thinking mode. Modality-dependent rates and unverified regional or Token Plan rates can require overrides. The known subtotal is retained when a rate is unavailable. [Model Studio prices](https://www.alibabacloud.com/help/en/model-studio/model-pricing) · [Cache billing](https://www.alibabacloud.com/help/en/model-studio/context-cache)
 
 ## Image pricing
 
@@ -438,7 +448,7 @@ Official pricing: [OpenAI](https://developers.openai.com/api/docs/pricing), [Ant
 
 For xAI Image 2.0, the provider-reported charge covers `quality: "auto"`. If the response lacks a charge, the estimate can retain just the input image subtotal. The retired `grok-imagine-image-quality` alias is retained for compatibility. [xAI migration notice](https://docs.x.ai/developers/migration/imagine-image-quality-nov-2)
 
-Google Nano Banana 3 is available as `ImageModel.GeminiNanoBanana3`. Standard image output costs $30 per million image tokens, with published examples of $0.0336 at 1K, $0.0504 at 2K, $0.113 at 4K and $0.3402 at 8K. Google bills input and text output separately. [Nano Banana 3 pricing](https://aistudio.google.com/docs/pricing#gemini-nano-banana-3)
+Google retired `gemini-3.1-flash-image-preview` on June 25, 2026. Its identifier remains available without an inferred replacement rate. Google Nano Banana 3 is available as `ImageModel.GeminiNanoBanana3`. Standard image output costs $30 per million image tokens, with published examples of $0.0336 at 1K, $0.0504 at 2K, $0.113 at 4K and $0.3402 at 8K. Google bills input and text output separately. [Nano Banana 3 pricing](https://aistudio.google.com/docs/pricing#gemini-nano-banana-3)
 
 ## Text embeddings
 

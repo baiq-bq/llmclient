@@ -11,7 +11,9 @@ import { tokenCount } from './providers/embedding-http.js';
 const mockPng = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
 
 const googleImageDetails = z.object({ usageMetadata: z.object({
-  candidatesTokensDetails: z.array(z.object({ modality: z.string(), tokenCount })),
+  promptTokenCount: tokenCount.nullish(), candidatesTokenCount: tokenCount.nullish(),
+  thoughtsTokenCount: tokenCount.nullish(), totalTokenCount: tokenCount.nullish(),
+  candidatesTokensDetails: z.array(z.object({ modality: z.string(), tokenCount })).nullish(),
 }) });
 const openaiImageDetails = z.object({ images: z.tuple([z.object({ imageTokens: tokenCount.optional(), textTokens: tokenCount.optional() })]) });
 
@@ -24,10 +26,17 @@ function imageUsage(provider: string, call: GenerateImageCall, inputImages: numb
       (inputImages === 0 ? 0 : inputTokens !== undefined && details?.textTokens !== undefined ? inputTokens - details.textTokens : undefined) };
   }
   if (provider === 'google') {
-    const details = googleImageDetails.safeParse(call.providerMetadata?.google).data?.usageMetadata.candidatesTokensDetails;
-    const imageTokens = details?.filter(item => item.modality === 'IMAGE');
-    return { ...usage, imageOutputTokens: imageTokens?.length
-      ? imageTokens.reduce((sum, item) => sum + item.tokenCount, 0) : outputTokens === 0 ? 0 : undefined };
+    const raw = googleImageDetails.safeParse(call.providerMetadata?.google).data?.usageMetadata;
+    // The SDK synthesizes zero counts and a total even for missing modalities.
+    const imageTokens = raw?.candidatesTokensDetails?.filter(item => item.modality === 'IMAGE');
+    const input = raw?.promptTokenCount == null ? undefined : inputTokens;
+    const output = raw?.candidatesTokenCount == null ? undefined : outputTokens;
+    return {
+      ...usage, inputTokens: input, outputTokens: output, reasoningTokens: raw?.thoughtsTokenCount ?? undefined,
+      totalTokens: raw?.totalTokenCount ?? (input !== undefined && output !== undefined ? totalTokens : undefined),
+      imageOutputTokens: imageTokens?.length ? imageTokens.reduce((sum, item) => sum + item.tokenCount, 0)
+        : raw?.candidatesTokenCount === 0 ? 0 : undefined,
+    };
   }
   return usage;
 }

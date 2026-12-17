@@ -22,6 +22,8 @@ The adapter handles language generation, validated objects and streams. It expos
 4. For a stream, consume its events and use the final result. For a failed call, capture `LlmError.accounting` when available. It can contain charges from earlier retries, tool steps or an invalid structured response. Keep prompts, outputs, credentials and provider response bodies out of the cost records.
 5. Use the operation total once. Use individual attempts for audit and reconciliation. Preserve `billedUsd` as decimal text and `billedUsdTicks` as an integer. When both are present they represent the same provider charge. Keep any application charge and its tariff version in separate fields.
 
+When output totals are missing, the subtotal can include reported reasoning tokens. For Gemini 4 from January 12, 2027, a missing write count can leave the cache surcharge pending even if input and output totals are available. Reconcile the missing component before settling the operation. Adding a full invoice amount to a subtotal would charge the known portion twice.
+
 Interpret `cost.status` as follows.
 
 - `known` means the provider reported the charge or the configured prices cover the recorded usage. Check `billedUsd` or `billedUsdTicks` for the provider's reported amount. A known estimate can differ from the final invoice.

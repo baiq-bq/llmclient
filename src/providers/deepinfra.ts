@@ -4,8 +4,9 @@ import type { EmbeddingProviderAdapter } from '../types.js';
 import { indexedVector, orderedVectors, postEmbedding, tokenCount } from './embedding-http.js';
 import { settings, type ProviderSettings } from './shared.js';
 
+// Invalid vectors fail validation in executeEmbeddings after the ledger records usage.
 const responseSchema = z.object({
-  data: z.array(indexedVector),
+  data: z.array(indexedVector).catch([]),
   usage: z.object({ prompt_tokens: tokenCount.optional(), total_tokens: tokenCount.optional() }).nullish(),
 });
 export function deepinfraAdapter(input: ProviderSettings): EmbeddingProviderAdapter {

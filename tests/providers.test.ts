@@ -8,7 +8,7 @@ import { xaiAdapter } from '../src/providers/xai.js';
 import { deepseekAdapter } from '../src/providers/deepseek.js';
 import { kimiAdapter } from '../src/providers/kimi.js';
 import { messages } from './helpers.js';
-const models = [LanguageModel.GPT62Astra, LanguageModel.GPT62Sol, LanguageModel.Gemini4Neon, LanguageModel.GPT6Astra, LanguageModel.ClaudeSonnet5, LanguageModel.Gemini38Flash, LanguageModel.Grok46, LanguageModel.GPT61Terra, LanguageModel.ClaudeHaiku55, LanguageModel.Gemini4Argon, LanguageModel.DeepSeekFlash, LanguageModel.DeepSeekV4Pro, LanguageModel.KimiK31Pro, LanguageModel.KimiK31ProHighspeed, LanguageModel.KimiK3] as const;
+const models = [LanguageModel.GPT63Astra, LanguageModel.GPT62Astra, LanguageModel.GPT62Sol, LanguageModel.Gemini4Neon, LanguageModel.GPT6Astra, LanguageModel.ClaudeSonnet5, LanguageModel.Gemini38Flash, LanguageModel.Grok46, LanguageModel.GPT61Terra, LanguageModel.ClaudeHaiku55, LanguageModel.Gemini4Argon, LanguageModel.DeepSeekFlash, LanguageModel.DeepSeekV4Pro, LanguageModel.KimiK31Pro, LanguageModel.KimiK31ProHighspeed, LanguageModel.KimiK3] as const;
 function client(transport: typeof fetch) { return createLlmClient({ providers: [openaiAdapter({ apiKey: 'synthetic' }), anthropicAdapter({ apiKey: 'synthetic' }), googleAdapter({ apiKey: 'synthetic' }), xaiAdapter({ apiKey: 'synthetic' }), deepseekAdapter({ apiKey: 'synthetic' }), kimiAdapter({ apiKey: 'synthetic' })], fetch: transport, retries: { maxRetries: 0, baseDelayMs: 0 } }); }
 function response(model: BuiltinLanguageModel, text: string, kind: 'valid' | 'length' | 'filter' = 'valid') {
   if (model.startsWith('kimi:')) return { id: 'chat-1', object: 'chat.completion', created: 1, model: model.slice('kimi:'.length), choices: [{ index: 0, message: { role: 'assistant', content: text, reasoning_content: 'Synthetic reasoning' }, finish_reason: kind === 'length' ? 'length' : kind === 'filter' ? 'content_filter' : 'stop' }], usage: { prompt_tokens: 100, completion_tokens: 30, total_tokens: 130, prompt_tokens_details: { cached_tokens: 10, cache_write_tokens: 20 }, completion_tokens_details: { reasoning_tokens: 10 } } };
@@ -97,12 +97,51 @@ describe('real SDK adapters using simulated HTTP', () => {
     expect(result.entries[0]).toMatchObject({ responseId: 'resp_stream', usage: { cacheWrite12hTokens: 8 }, cost: { status: 'known' } });
     expect(result.cost.estimatedUsd).toBeCloseTo(0.000511, 12);
   });
+  it('applies Fast pricing to GPT-6.3 Astra without inheriting the 6.2 Ultrafast promotion', async () => {
+    const model = LanguageModel.GPT63Astra;
+    const send = async () => Response.json({ ...response(model, 'hello'), service_tier: 'priority' });
+    const result = await client(send).generate({ model, messages });
+    expect(result.cost.estimatedUsd).toBeCloseTo((90 * 16 + 10 * 0.8 + 30 * 80) / 1e6, 12);
+    expect(openaiAdapter({ apiKey: 'synthetic' }).resolveTokenPricing!('gpt-6.3-astra', {
+      providerMetadata: { openai: { serviceTier: 'ultrafast' } }, providerOptions: {}, startedAt: 0, finishedAt: 1,
+    })?.multiplier).toBeNull();
+  });
   it.each([['priority', 2], ['default', 1]])('prices the OpenAI tier actually served: %s', async (tier, factor) => {
     const model = LanguageModel.GPT62Sol;
     const send = async () => Response.json({ ...response(model, 'hello'), service_tier: tier });
     const result = await client(send).generate({ model, messages, providerOptions: { openai: { serviceTier: 'priority' } } });
     expect(result.cost.status).toBe('known');
     expect(result.cost.estimatedUsd).toBeCloseTo(0.000481 * factor, 12);
+  });
+  it.each([
+    ['2027-01-10', 'known', undefined],
+    ['2027-01-12', 'partial', undefined],
+    ['2027-01-13', 'partial', 2.5],
+  ] as const)('preserves Gemini 4 Flex charges with missing write usage on %s', async (date, status, writeRate) => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse(date));
+    try {
+      const model = LanguageModel.Gemini4Carbon;
+      const payload = response(model, 'hello');
+      const send = async () => Response.json({ ...payload, usageMetadata: { ...payload.usageMetadata, serviceTier: 'FLEX' } });
+      const result = await client(send).generate({ model, messages });
+      expect(result.cost.status).toBe(status);
+      expect(result.cost.estimatedUsd).toBeCloseTo((90 * 2 + 10 * 0.1 + 30 * 10) / 1e6, 12);
+      expect(result.entries[0]!.cost.appliedPricing.rates.cacheWrite).toBe(writeRate);
+      if (status === 'partial') {
+        expect(result.entries[0]!.cost.missing).toEqual(['cacheWrite']);
+        expect(result.usage.cacheWriteTokens).toBeUndefined();
+        expect(result.usageComplete).toBe(false);
+      }
+    } finally { clock.mockRestore(); }
+  });
+  it('keeps billed Gemini reasoning when candidate and total counts are absent', async () => {
+    const model = LanguageModel.Gemini35FlashLite;
+    const send = async () => Response.json({ ...response(model, 'hello'), usageMetadata: {
+      promptTokenCount: 100, thoughtsTokenCount: 15,
+    } });
+    const result = await client(send).generate({ model, messages });
+    expect(result.cost.status).toBe('partial');
+    expect(result.cost.estimatedUsd).toBeCloseTo((100 * 0.3 + 15 * 2.5) / 1e6, 12);
   });
   it('uses the Gemini Flex rate for each billable token category', async () => {
     const model = LanguageModel.Gemini35FlashLite;

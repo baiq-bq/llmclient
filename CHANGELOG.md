@@ -2,6 +2,22 @@
 
 The [GitHub releases](https://github.com/baiq-bq/llmclient/releases) include version-specific notes and verification details.
 
+## 0.11.0 · 2026-12-17
+
+- Add GPT-6.3 Astra on OpenAI and OpenRouter. Update AI SDK to 7.1.11 and refresh adapter test versions. Check types with TypeScript 7.0.2 and retain TypeScript 6 for tsup declaration builds.
+- Preserve known charges for incomplete image and reasoning usage and for malformed Voyage and DeepInfra vectors. Mark missing Gemini 4 write usage as incomplete when paid writes take effect.
+- Mark retired image IDs in the catalog while retaining their original identifiers.
+
+### Provider review · 2026-12-17
+
+- [OpenAI catalog](https://developers.openai.com/api/docs/models), [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) and [pricing](https://developers.openai.com/api/docs/pricing) confirm Astra 6.3 standard, long-context, cache and Fast rates. Keep 6.2 Ultrafast separate. Direct image and embedding rates remain unchanged.
+- [OpenRouter Astra](https://openrouter.ai/openai/gpt-6.3-astra) joins [Sol](https://openrouter.ai/openai/gpt-6.2-sol), [Flash](https://openrouter.ai/google/gemini-3.8-flash) and [Sonnet](https://openrouter.ai/anthropic/claude-sonnet-5.5). Keep [reported charges](https://openrouter.ai/docs/cookbook/administration/usage-accounting) per attempt.
+- [Google models](https://aistudio.google.com/docs/models), [deprecations](https://aistudio.google.com/docs/deprecations), [pricing](https://aistudio.google.com/docs/pricing) and [caching](https://aistudio.google.com/docs/caching) confirm Argon routing, the retired Flash image preview, January 1 Flash rates and January 12 Gemini 4 write charges. Google SDK 4.0.144 still omits the write split.
+- [DeepSeek](https://api-docs.deepseek.com/quick_start/pricing/) now serves V4.1-Flash-1214 with the same Flash ID and peak and off-peak rates.
+- No further applicable rate changes identified for [Claude models](https://platform.claude.com/docs/en/models/overview) and [pricing](https://platform.claude.com/docs/en/about-claude/pricing), [Grok models](https://docs.grok.com/developers/models), [pricing](https://docs.grok.com/developers/pricing) and [Image 2.0](https://docs.grok.com/developers/models/grok-imagine-image-2.0), or [Kimi models](https://platform.kimi.ai/docs/models), [pricing](https://platform.kimi.ai/docs/pricing/chat) and [cache lifetimes](https://platform.kimi.ai/docs/guide/context-caching).
+- [Alibaba releases](https://www.alibabacloud.com/help/en/model-studio/newly-released-models), [pricing](https://www.alibabacloud.com/help/en/model-studio/model-pricing) and [cache](https://www.alibabacloud.com/help/en/model-studio/context-cache) retain the Singapore Qwen schedule. Keep the existing regional and Token Plan exclusions.
+- Retain the embedding rates after checking [Voyage text](https://docs.voyageai.com/docs/embeddings), [contextualized](https://docs.voyageai.com/docs/contextualized-chunk-embeddings), [multimodal](https://docs.voyageai.com/docs/multimodal-embeddings), [lifecycle](https://docs.voyageai.com/docs/choose-a-model), [pricing](https://docs.voyageai.com/docs/pricing) and both DeepInfra catalog pages ([1](https://deepinfra.com/models/embeddings), [2](https://deepinfra.com/models/embeddings/2)).
+
 ## 0.10.0
 
 - Add OpenRouter as an optional language model provider and record its reported charge per attempt and operation. Preserve decimal precision and expose billed ticks where representable.

@@ -9,7 +9,8 @@ import { orderedVectors, tokenCount } from './embedding-http.js';
 
 const responseIndices = z.object({ data: z.array(z.object({ index: tokenCount })) });
 const serviceMetadata = z.object({ serviceTier: z.string() });
-const gpt62 = new Set(['gpt-6.2-astra', 'gpt-6.2-sol']);
+const ultrafastPromoModels = new Set(['gpt-6.2-astra', 'gpt-6.2-sol']);
+const fastModels = new Set([...ultrafastPromoModels, 'gpt-6.3-astra']);
 const flexModels = new Set(['gpt-6-astra', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-luna']);
 const regionalHosts = new Set(['eu.api.openai.com', 'us.api.openai.com']);
 const ultrafastPriceChange = Date.parse('2027-03-01T08:00:00Z');
@@ -19,13 +20,13 @@ const resolveTokenPricing: NonNullable<ProviderAdapter['resolveTokenPricing']> =
     const served = serviceMetadata.safeParse(providerMetadata?.openai).data?.serviceTier;
     const requested = providerOptions.openai?.serviceTier;
     if (served === 'default' || served === 'standard' || (!served && (requested === undefined || requested === 'default'))) return undefined;
-    const pricedModel = gpt62.has(model) || flexModels.has(model);
+    const pricedModel = fastModels.has(model) || flexModels.has(model);
     if (!pricedModel || !served) return { tier: typeof requested === 'string' ? requested : 'unverified', multiplier: null };
     if (served === 'fast' || served === 'priority') return { tier: 'fast', multiplier: 2 };
     if (served === 'flex' && flexModels.has(model)) return { tier: 'flex', multiplier: 0.5 };
     if (served === 'ultrafast') {
       if (model === 'gpt-6-astra' || model === 'gpt-6.1-sol') return { tier: served, multiplier: 6 };
-      if (gpt62.has(model)) {
+      if (ultrafastPromoModels.has(model)) {
         const promotional = startedAt < ultrafastPriceChange;
         const changedDuringCall = promotional && finishedAt >= ultrafastPriceChange;
         return { tier: served, multiplier: changedDuringCall ? null : promotional ? 3 : 6 };
@@ -77,8 +78,8 @@ export function openaiAdapter(input: ProviderSettings): ProviderAdapter {
     resolveModel: (id, context) => createOpenAI({ ...config, fetch: config.fetch ?? context.fetch }).responses(id),
     normalizeUsage: openaiUsage,
     resolveTokenPricing: (id, context) => {
-      const tier = gpt62.has(id) || flexModels.has(id) ? resolveTokenPricing(id, context) : undefined;
-      if (!regional || (!gpt62.has(id) && !flexModels.has(id) && !id.startsWith('gpt-image-2.'))) return tier;
+      const tier = fastModels.has(id) || flexModels.has(id) ? resolveTokenPricing(id, context) : undefined;
+      if (!regional || (!fastModels.has(id) && !flexModels.has(id) && !id.startsWith('gpt-image-2.'))) return tier;
       return {
         tier: tier ? `${tier.tier}-regional` : 'regional',
         multiplier: tier?.multiplier === null ? null : (tier?.multiplier ?? 1) * 1.1,

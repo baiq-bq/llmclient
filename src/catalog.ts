@@ -9,7 +9,7 @@ const common = { images: true, files: fileCaps([...imageTypes, ...documents]), s
 const xaiImages = ['image/png', 'image/jpeg'];
 const effort: ModelCapabilities = { ...common, maxOutputTokens: 128_000, reasoning: { mode: 'effort', efforts: ['low', 'medium', 'high'] } };
 const adaptive: ModelCapabilities = { ...common, maxOutputTokens: 128_000, reasoning: { mode: 'adaptive', efforts: ['none', 'low', 'medium', 'high'] } };
-/** Conservative supported subset, updated 2026-12-11. Additional models can be registered per client. */
+/** Conservative supported subset, updated 2026-12-17. Additional models can be registered per client. */
 const languageDefinitions: Record<ModelId, ModelDefinition> = {
   'openai:gpt-6-astra': { capabilities: { ...effort, files: fileCaps([...imageTypes, ...documents, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/msword', 'text/plain', 'text/markdown', 'application/json', 'text/html', 'application/rtf', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'], 20 * 1024 * 1024) }, source: 'https://developers.openai.com/api/docs/models/gpt-6-astra' },
   'anthropic:claude-sonnet-5': { capabilities: adaptive, source: 'https://platform.claude.com/docs/en/models/overview' },
@@ -22,7 +22,7 @@ const languageDefinitions: Record<ModelId, ModelDefinition> = {
   'xai:grok-4.6': { capabilities: { ...effort, files: fileCaps(xaiImages), reasoning: { mode: 'effort', efforts: ['low', 'medium', 'high', 'xhigh'] } }, source: 'https://docs.x.ai/developers/models/grok-4.6' },
 };
 for (const [id, maxOutputTokens] of [
-  ['openai/gpt-6.2-sol', 128_000], ['anthropic/claude-sonnet-5.5', 128_000], ['google/gemini-3.8-flash', 65_536],
+  ['openai/gpt-6.3-astra', 128_000], ['openai/gpt-6.2-sol', 128_000], ['anthropic/claude-sonnet-5.5', 128_000], ['google/gemini-3.8-flash', 65_536],
 ] as const) {
   languageDefinitions[`openrouter:${id}`] = {
     capabilities: {
@@ -37,7 +37,7 @@ for (const [id, maxOutputTokens] of [
 const openaiCaps = languageDefinitions['openai:gpt-6-astra']!.capabilities;
 const googleCaps = languageDefinitions['google:gemini-3.8-flash']!.capabilities;
 const fullEfforts = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
-for (const name of ['gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-luna']) languageDefinitions[`openai:${name}`] = {
+for (const name of ['gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-luna']) languageDefinitions[`openai:${name}`] = {
   // The SDK drops `none` for Terra, so expose only efforts transported correctly.
   capabilities: { ...openaiCaps, reasoning: { mode: 'effort', efforts: name === 'gpt-6-luna' ? ['none', ...fullEfforts] : fullEfforts } },
   source: `https://developers.openai.com/api/docs/models/${name}`,
@@ -90,7 +90,7 @@ for (const name of ['kimi-k3.1-pro', 'kimi-k3.1-pro-highspeed', 'kimi-k3']) lang
   source: 'https://platform.kimi.ai/docs/models',
 };
 export const modelCatalog: Readonly<Record<ModelId, ModelDefinition>> = deepFreeze({ ...languageDefinitions, ...qwenModelDefinitions });
-export const pricingVersion = '2026-12-11';
+export const pricingVersion = '2026-12-17';
 const openaiSource = 'https://developers.openai.com/api/docs/pricing';
 export const xaiImageRates: Readonly<Record<'low' | 'medium', Readonly<Record<string, number>>>> = Object.freeze({
   low: Object.freeze({ '1k': 0.04, '1.5k': 0.05, '2k': 0.06 }),
@@ -108,7 +108,7 @@ for (const id of Object.keys(languageDefinitions).filter(id => id.startsWith('op
 }
 const entry = (source: string, input: number, output: number, cachedInput: number, cacheWrite?: number): PricingEntry => ({ rates: { input, output, cachedInput, ...(cacheWrite !== undefined ? { cacheWrite } : {}) }, source, version: pricingVersion });
 for (const [name, input, output, cached] of [
-  ['gpt-6.2-astra', 8, 40, 0.4], ['gpt-6.2-sol', 2, 10, 0.1], ['gpt-6-astra', 10, 50, 1],
+  ['gpt-6.3-astra', 8, 40, 0.4], ['gpt-6.2-astra', 8, 40, 0.4], ['gpt-6.2-sol', 2, 10, 0.1], ['gpt-6-astra', 10, 50, 1],
   ['gpt-6.1-sol', 2, 10, 0.1], ['gpt-6.1-terra', 1, 5, 0.05], ['gpt-6-luna', 0.1, 0.5, 0.01],
 ] as const) priceDefinitions[`openai:${name}`] = {
   rates: { input, output, cachedInput: cached, cacheWrite: input * 1.25, cacheWrite12h: input * 2.5 },
@@ -179,6 +179,8 @@ for (const name of ['gemini-nano-banana-2.1', 'gemini-nano-banana-3']) imageDefi
 };
 for (const name of ['grok-imagine-image', 'grok-imagine-image-quality']) imageDefinitions[`xai:${name}`] = { ...imageDefinitions['xai:grok-imagine-image-2.0']!, source: xaiSource };
 for (const name of ['gemini-3.1-flash-lite-image', 'gemini-3-pro-image']) imageDefinitions[`google:${name}`]!.aspectRatios = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'];
+Object.assign(imageDefinitions['google:gemini-3.1-flash-image-preview']!, { status: 'retired', retirementDate: '2026-06-25' });
+Object.assign(imageDefinitions['xai:grok-imagine-image-quality']!, { status: 'retired', retirementDate: '2026-11-02' });
 export const imageModelCatalog: Readonly<Record<ModelId, ImageModelDefinition>> = deepFreeze(imageDefinitions);
 
 for (const id of Object.keys(imageDefinitions).filter(id => id.startsWith('openai:'))) {
@@ -194,7 +196,7 @@ for (const [name, input, output, imageOutput] of [
   priceDefinitions[`google:${name}`] = { rates: { input, output, imageOutput }, source: googleSource, version: pricingVersion };
 }
 
-const embeddingPricingVersion = '2026-11-23';
+const embeddingPricingVersion = pricingVersion;
 const voyageTextSource = 'https://docs.voyageai.com/docs/embeddings';
 const voyageContextSource = 'https://docs.voyageai.com/docs/contextualized-chunk-embeddings';
 const voyageMultimodalSource = 'https://docs.voyageai.com/docs/multimodal-embeddings';

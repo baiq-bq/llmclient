@@ -1,9 +1,10 @@
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import type { LanguageModelUsage } from 'ai';
 import { z } from 'zod';
-import { imageModelCatalog } from '../catalog.js';
+import { normalizeUsage } from '../accounting.js';
+import { defaultPricing, imageModelCatalog } from '../catalog.js';
 import type { ProviderAdapter, TokenPricingContext } from '../types.js';
-import { noCacheWriteUsage, providerModels, reasoningOptions, settings, type ProviderSettings } from './shared.js';
+import { providerModels, reasoningOptions, settings, type ProviderSettings } from './shared.js';
 import { tokenCount } from './embedding-http.js';
 
 const embeddingUsage = z.object({ usageMetadata: z.object({ promptTokenCount: tokenCount }) });
@@ -22,15 +23,21 @@ const tieredModels = new Set([
 const earliestFlashIncrease = Date.parse('2026-12-31T10:00:00Z');
 const latestFlashIncrease = Date.parse('2027-01-01T12:00:00Z');
 
-function googleUsage(usage: LanguageModelUsage) {
+const earliestPaidWrites = Date.parse('2027-01-11T10:00:00Z');
+const latestPaidWrites = Date.parse('2027-01-12T12:00:00Z');
+
+function googleUsage(usage: LanguageModelUsage, _metadata?: unknown, _options?: unknown, pricing?: TokenPricingContext) {
   const raw = geminiUsage.safeParse(usage.raw).data;
   if (!raw) return {};
-  const normalized = noCacheWriteUsage(usage);
+  const normalized = normalizeUsage(usage);
+  const writes = pricing?.cacheWriteRate === undefined ? 0 : normalized.cacheWriteTokens;
+  const cached = normalized.cachedInputTokens;
+  const input = raw.promptTokenCount == null ? undefined : normalized.inputTokens;
   return {
     ...normalized,
     totalTokens: raw.totalTokenCount ?? (raw.promptTokenCount != null && raw.candidatesTokenCount != null ? normalized.totalTokens : undefined),
-    inputTokens: raw.promptTokenCount == null ? undefined : normalized.inputTokens,
-    uncachedInputTokens: raw.promptTokenCount == null ? undefined : normalized.uncachedInputTokens,
+    inputTokens: input, cacheWriteTokens: writes,
+    uncachedInputTokens: input !== undefined && cached !== undefined && writes !== undefined ? input - cached - writes : undefined,
     outputTokens: raw.candidatesTokenCount == null ? undefined : normalized.outputTokens,
   };
 }
@@ -67,7 +74,15 @@ export function googleAdapter(input: ProviderSettings): ProviderAdapter {
       return { embeddings: result.embeddings, inputTokens: result.usage?.tokens ?? usage.data?.usageMetadata.promptTokenCount };
     },
     resolveOptions: (_, reasoning, caps) => reasoningOptions('google', reasoning, caps), normalizeUsage: googleUsage,
-    resolveTokenPricing,
+    resolveTokenPricing(model, context) {
+      const tier = resolveTokenPricing(model, context);
+      if (!model.startsWith('gemini-4-') || context.finishedAt < earliestPaidWrites) return tier;
+      const base = defaultPricing[`google:${model}`]?.rates.input;
+      return {
+        ...(tier ?? { tier: 'standard', multiplier: 1 }),
+        cacheWriteRate: base !== undefined && context.startedAt >= latestPaidWrites ? base * 1.25 : null,
+      };
+    },
   };
 }
 export type { ProviderSettings } from './shared.js';

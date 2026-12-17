@@ -5,9 +5,10 @@ import { indexedVector, orderedVectors, postEmbedding, tokenCount } from './embe
 import { settings, type ProviderSettings } from './shared.js';
 
 const usageSchema = z.object({ total_tokens: tokenCount }).nullish();
-const responseSchema = z.object({ data: z.array(indexedVector), usage: usageSchema });
+// Invalid vectors fail validation in executeEmbeddings after the ledger records usage.
+const responseSchema = z.object({ data: z.array(indexedVector).catch([]), usage: usageSchema });
 const contextualResponseSchema = z.object({
-  data: z.array(z.object({ index: tokenCount, data: z.tuple([indexedVector]) })),
+  data: z.array(z.object({ index: tokenCount, data: z.tuple([indexedVector]) })).catch([]),
   usage: usageSchema,
 });
 

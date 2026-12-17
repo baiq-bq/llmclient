@@ -17,7 +17,7 @@ describe('verified catalog transport compatibility', () => {
     for (const adapter of adapters) {
       expect(Object.keys(adapter.models!).map(id => `${adapter.id}:${id}`).sort()).toEqual(Object.keys(modelCatalog).filter(id => id.startsWith(`${adapter.id}:`)).sort());
     }
-    for (const model of Object.keys(modelCatalog)) expect(defaultPricing[model as keyof typeof defaultPricing]).toHaveProperty('version', '2026-12-11');
+    for (const model of Object.keys(modelCatalog)) expect(defaultPricing[model as keyof typeof defaultPricing]).toHaveProperty('version', '2026-12-17');
   });
   it('uses current rates for the latest Anthropic and Gemini models', () => {
     expect(defaultPricing[LanguageModel.ClaudeFable52]!.rates).toEqual({ input: 8, output: 40, cachedInput: 0.2, cacheWrite: 10, cacheWrite1h: 16 });

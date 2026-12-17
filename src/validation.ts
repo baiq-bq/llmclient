@@ -17,7 +17,7 @@ const capabilitiesSchema = z.object({
 }).strict();
 export function validateModel(def: ModelDefinition) { if (!capabilitiesSchema.safeParse(def?.capabilities).success) invalidConfiguration(); }
 export function validateImageModel(def: ImageModelDefinition) {
-  if (!z.object({ files: filesSchema.optional(), maxImages: z.number().int().positive(), sizes: z.array(z.string()).optional(), aspectRatios: z.array(z.string()).optional(), seed: z.boolean().optional(), source: z.string().optional() }).strict().safeParse(def).success) invalidConfiguration();
+  if (!z.object({ status: z.enum(['stable', 'deprecated', 'retired']).optional(), retirementDate: z.iso.date().optional(), files: filesSchema.optional(), maxImages: z.number().int().positive(), sizes: z.array(z.string()).optional(), aspectRatios: z.array(z.string()).optional(), seed: z.boolean().optional(), source: z.string().optional() }).strict().safeParse(def).success) invalidConfiguration();
 }
 export function validateRequest(input: LlmRequest<ModelId | 'mock'>) {
   const { messages, images, files, tools, signal, providerOptions, ...defaults } = input;

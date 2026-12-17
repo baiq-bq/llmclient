@@ -40,7 +40,7 @@ export interface ProviderAdapter extends Partial<Pick<EmbeddingProviderAdapter, 
   resolveImageModel?(modelId: string, context: AdapterContext): ImageModel;
   resolveModel(modelId: string, context: AdapterContext): LanguageModel;
   resolveOptions?(modelId: string, reasoning: Reasoning | undefined, capabilities: ModelCapabilities, operation: { structuredOutput: boolean; streaming: boolean }): ProviderOptions;
-  normalizeUsage?(usage: LanguageModelUsage, providerMetadata?: Readonly<Record<string, unknown>>, providerOptions?: ProviderOptions): Usage;
+  normalizeUsage?(usage: LanguageModelUsage, providerMetadata?: Readonly<Record<string, unknown>>, providerOptions?: ProviderOptions, pricing?: TokenPricingContext): Usage;
   /** Total amount charged by the provider for one invocation, in 10^-10 USD. */
   readBilledUsdTicks?(providerMetadata?: Readonly<Record<string, unknown>>, usage?: LanguageModelUsage): number | undefined;
   /** Amount returned directly in USD by a provider whose API reports a decimal. */
@@ -119,6 +119,8 @@ export interface TokenPricingContext {
   /** Multiplier on catalog token rates. Null means the applicable rate is unavailable. */
   multiplier: number | null;
   cachedInputMultiplier?: number;
+  /** Scheduled base write rate before service tier adjustments. Null during a transition. */
+  cacheWriteRate?: number | null;
 }
 export interface AppliedPricing {
   rates: Rates;
@@ -232,6 +234,8 @@ export interface LlmStream<T = never> {
 export interface InputFile { bytes: Uint8Array; mediaType: string; filename?: string }
 export interface FileCapabilities { mediaTypes: readonly string[]; maxFileBytes: number; maxTotalBytes: number; maxFiles: number }
 export interface ImageModelDefinition {
+  status?: 'stable' | 'deprecated' | 'retired';
+  retirementDate?: string;
   files?: FileCapabilities;
   maxImages: number;
   sizes?: readonly string[];

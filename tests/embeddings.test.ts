@@ -126,6 +126,16 @@ describe('embedding catalog and adapters', () => {
     expect(send.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).input)).toEqual([['first'], ['second'], ['second']]);
   });
 
+  it.each([EmbeddingModel.Voyage4, EmbeddingModel.VoyageContext4, EmbeddingModel.Qwen3Embedding8B])(
+    'retains the reported charge for malformed vectors from %s', async model => {
+      const client = createLlmClient({ providers: adapters, fetch: async () => Response.json({
+        data: [{ index: 0, embedding: ['invalid'] }], usage: { total_tokens: 100 },
+      }) });
+      await expect(client.embed({ model, value: 'test' })).rejects.toMatchObject({
+        code: 'PROVIDER_ERROR', accounting: { usage: { inputTokens: 100 },
+          cost: { status: 'known', estimatedUsd: defaultPricing[model]!.rates.input! * 100 / 1e6 } },
+      });
+    });
   it('rejects an invalid provider vector with its reported usage', async () => {
     const send = vi.fn<typeof fetch>(async () => Response.json({
       data: [{ index: 0, embedding: vector(2) }], usage: { prompt_tokens: 4 },

@@ -21,6 +21,7 @@ function client(fetch: typeof globalThis.fetch) {
 
 describe('OpenRouter billing', () => {
   it.each([
+    [LanguageModel.OpenRouterGPT63Astra, 'openai/gpt-6.3-astra', 0.004, '0.004'],
     [LanguageModel.OpenRouterGPT62Sol, 'openai/gpt-6.2-sol', 0.000018228123, '0.000018228123'],
     [LanguageModel.OpenRouterClaudeSonnet55, 'anthropic/claude-sonnet-5.5', 0, '0'],
     [LanguageModel.OpenRouterGemini38Flash, 'google/gemini-3.8-flash', 0.000018228, '0.000018228'],

@@ -17,11 +17,13 @@ describe('verified catalog transport compatibility', () => {
     for (const adapter of adapters) {
       expect(Object.keys(adapter.models!).map(id => `${adapter.id}:${id}`).sort()).toEqual(Object.keys(modelCatalog).filter(id => id.startsWith(`${adapter.id}:`)).sort());
     }
-    for (const model of Object.keys(modelCatalog)) expect(defaultPricing[model as keyof typeof defaultPricing]).toHaveProperty('version', '2026-12-17');
+    for (const model of Object.keys(modelCatalog)) expect(defaultPricing[model as keyof typeof defaultPricing]).toHaveProperty('version', '2026-12-22');
   });
   it('uses current rates for the latest Anthropic and Gemini models', () => {
     expect(defaultPricing[LanguageModel.ClaudeFable52]!.rates).toEqual({ input: 8, output: 40, cachedInput: 0.2, cacheWrite: 10, cacheWrite1h: 16 });
     expect(defaultPricing[LanguageModel.ClaudeMythos52]!.rates).toEqual(defaultPricing[LanguageModel.ClaudeFable52]!.rates);
+    expect(defaultPricing[LanguageModel.ClaudeOpus56]!.rates).toEqual({ input: 4, output: 20, cachedInput: 0.2, cacheWrite: 5, cacheWrite1h: 8 });
+    expect(defaultPricing[LanguageModel.ClaudeSonnet56]!.rates).toEqual({ input: 2, output: 10, cachedInput: 0.1, cacheWrite: 2.5, cacheWrite1h: 4 });
     expect(defaultPricing[LanguageModel.ClaudeSonnet55]!.rates.cachedInput).toBe(0.1);
     expect(defaultPricing[LanguageModel.Gemini4Neon]!.rates).toEqual({ input: 3, output: 15, cachedInput: 0.15 });
     expect(defaultPricing[LanguageModel.Gemini4Carbon]!.rates).toEqual({ input: 4, output: 20, cachedInput: 0.2 });
@@ -69,7 +71,9 @@ describe('verified catalog transport compatibility', () => {
     const send = vi.fn<typeof fetch>(); const client = createLlmClient({ providers: adapters, fetch: send });
     await expect(client.generate({ model: LanguageModel.Gemini4Carbon, messages, reasoning: { effort: 'xhigh' } })).rejects.toMatchObject({ code: 'UNSUPPORTED_CAPABILITY' });
     await expect(client.generate({ model: LanguageModel.GPT62Astra, messages, reasoning: { effort: 'none' } })).rejects.toMatchObject({ code: 'UNSUPPORTED_CAPABILITY' });
-    await expect(client.generate({ model: LanguageModel.ClaudeOpus55, messages, reasoning: { effort: 'none' } })).rejects.toMatchObject({ code: 'UNSUPPORTED_CAPABILITY' });
+    for (const model of [LanguageModel.ClaudeOpus55, LanguageModel.ClaudeOpus56, LanguageModel.ClaudeSonnet56]) {
+      await expect(client.generate({ model, messages, reasoning: { effort: 'none' } })).rejects.toMatchObject({ code: 'UNSUPPORTED_CAPABILITY' });
+    }
     // Terra's API accepts none, but the installed SDK drops it: reject before I/O.
     await expect(client.generate({ model: LanguageModel.GPT61Terra, messages, reasoning: { effort: 'none' } })).rejects.toMatchObject({ code: 'UNSUPPORTED_CAPABILITY' });
     await expect(client.generate({ model: LanguageModel.Gemini4Argon, messages, maxOutputTokens: 65_537 })).rejects.toMatchObject({ code: 'UNSUPPORTED_CAPABILITY' });

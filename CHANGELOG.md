@@ -2,6 +2,22 @@
 
 The [GitHub releases](https://github.com/baiq-bq/llmclient/releases) include version-specific notes and verification details.
 
+## 0.12.0 · 2026-12-22
+
+- Add Claude Sonnet 5.6 and Opus 5.6 on Anthropic and OpenRouter. Existing 5.5 IDs keep selecting their original models.
+- Direct Anthropic rates per million tokens are $2 input and $10 output for Sonnet and $4 input and $20 output for Opus. Cache reads, five-minute writes and one-hour writes cost $0.10, $2.50 and $4 for Sonnet and $0.20, $5 and $8 for Opus.
+- Both models always use adaptive thinking. Sonnet defaults to medium effort. Review [migration and retention requirements](https://platform.claude.com/docs/en/release-notes/overview) before switching.
+
+### Provider review · 2026-12-22
+
+- [Claude models](https://platform.claude.com/docs/en/models/overview), [pricing](https://platform.claude.com/docs/en/about-claude/pricing) confirm 5.6 rates. [Opus 5.6 Fast](https://platform.claude.com/docs/en/build-with-claude/fast-mode) is limited to Google Cloud, outside the direct Claude API adapter.
+- [OpenRouter Sonnet](https://openrouter.ai/anthropic/claude-sonnet-5.6) and [Opus](https://openrouter.ai/anthropic/claude-opus-5.6) use reported charges like [Astra](https://openrouter.ai/openai/gpt-6.3-astra), [Sol](https://openrouter.ai/openai/gpt-6.2-sol), [Flash](https://openrouter.ai/google/gemini-3.8-flash), [Sonnet 5.5](https://openrouter.ai/anthropic/claude-sonnet-5.5). See [usage accounting](https://openrouter.ai/docs/cookbook/administration/usage-accounting).
+- [OpenAI models](https://developers.openai.com/api/docs/models), [Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra), [pricing](https://developers.openai.com/api/docs/pricing) retain the existing cache, context and image rates and March Ultrafast transition.
+- [Google models](https://aistudio.google.com/docs/models), [deprecations](https://aistudio.google.com/docs/deprecations), [pricing](https://aistudio.google.com/docs/pricing), [caching](https://aistudio.google.com/docs/caching) list Helium outside this Claude update. Keep the existing Flash and Gemini 4 schedules. The Google SDK still omits cache write counts.
+- No applicable changes found for registered [Grok models](https://docs.grok.com/developers/models), [pricing](https://docs.grok.com/developers/pricing), [Image 2.0](https://docs.grok.com/developers/models/grok-imagine-image-2.0), [DeepSeek peak and off-peak rates](https://api-docs.deepseek.com/quick_start/pricing/) or [Kimi models](https://platform.kimi.ai/docs/models), [pricing](https://platform.kimi.ai/docs/pricing/chat), [caching](https://platform.kimi.ai/docs/guide/context-caching).
+- [Alibaba releases](https://www.alibabacloud.com/help/en/model-studio/newly-released-models), [pricing](https://www.alibabacloud.com/help/en/model-studio/model-pricing), [cache](https://www.alibabacloud.com/help/en/model-studio/context-cache) retain Singapore pricing for registered Qwen models. Regional and Token Plan exclusions still apply.
+- No changes identified for registered embeddings across [Voyage text](https://docs.voyageai.com/docs/embeddings), [contextualized](https://docs.voyageai.com/docs/contextualized-chunk-embeddings), [multimodal](https://docs.voyageai.com/docs/multimodal-embeddings), [lifecycle](https://docs.voyageai.com/docs/choose-a-model), [pricing](https://docs.voyageai.com/docs/pricing), [DeepInfra page 1](https://deepinfra.com/models/embeddings), [page 2](https://deepinfra.com/models/embeddings/2). DeepInfra page 2 was available as a cached snapshot.
+
 ## 0.11.0 · 2026-12-17
 
 - Add GPT-6.3 Astra on OpenAI and OpenRouter. Update AI SDK to 7.1.11 and refresh adapter test versions. Check types with TypeScript 7.0.2 and retain TypeScript 6 for tsup declaration builds.

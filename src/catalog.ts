@@ -9,7 +9,7 @@ const common = { images: true, files: fileCaps([...imageTypes, ...documents]), s
 const xaiImages = ['image/png', 'image/jpeg'];
 const effort: ModelCapabilities = { ...common, maxOutputTokens: 128_000, reasoning: { mode: 'effort', efforts: ['low', 'medium', 'high'] } };
 const adaptive: ModelCapabilities = { ...common, maxOutputTokens: 128_000, reasoning: { mode: 'adaptive', efforts: ['none', 'low', 'medium', 'high'] } };
-/** Conservative supported subset, updated 2026-12-17. Additional models can be registered per client. */
+/** Conservative supported subset, updated 2026-12-22. Additional models can be registered per client. */
 const languageDefinitions: Record<ModelId, ModelDefinition> = {
   'openai:gpt-6-astra': { capabilities: { ...effort, files: fileCaps([...imageTypes, ...documents, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/msword', 'text/plain', 'text/markdown', 'application/json', 'text/html', 'application/rtf', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'], 20 * 1024 * 1024) }, source: 'https://developers.openai.com/api/docs/models/gpt-6-astra' },
   'anthropic:claude-sonnet-5': { capabilities: adaptive, source: 'https://platform.claude.com/docs/en/models/overview' },
@@ -22,6 +22,7 @@ const languageDefinitions: Record<ModelId, ModelDefinition> = {
   'xai:grok-4.6': { capabilities: { ...effort, files: fileCaps(xaiImages), reasoning: { mode: 'effort', efforts: ['low', 'medium', 'high', 'xhigh'] } }, source: 'https://docs.x.ai/developers/models/grok-4.6' },
 };
 for (const [id, maxOutputTokens] of [
+  ['anthropic/claude-opus-5.6', 128_000], ['anthropic/claude-sonnet-5.6', 128_000],
   ['openai/gpt-6.3-astra', 128_000], ['openai/gpt-6.2-sol', 128_000], ['anthropic/claude-sonnet-5.5', 128_000], ['google/gemini-3.8-flash', 65_536],
 ] as const) {
   languageDefinitions[`openrouter:${id}`] = {
@@ -42,7 +43,7 @@ for (const name of ['gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6-astr
   capabilities: { ...openaiCaps, reasoning: { mode: 'effort', efforts: name === 'gpt-6-luna' ? ['none', ...fullEfforts] : fullEfforts } },
   source: `https://developers.openai.com/api/docs/models/${name}`,
 };
-for (const name of ['claude-fable-5-2', 'claude-mythos-5-2', 'claude-fable-5-1', 'claude-mythos-5-1', 'claude-opus-5-5', 'claude-sonnet-5-5']) languageDefinitions[`anthropic:${name}`] = {
+for (const name of ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-fable-5-2', 'claude-mythos-5-2', 'claude-fable-5-1', 'claude-mythos-5-1', 'claude-opus-5-5', 'claude-sonnet-5-5']) languageDefinitions[`anthropic:${name}`] = {
   capabilities: { ...adaptive, reasoning: { mode: 'adaptive', efforts: fullEfforts } },
   source: 'https://platform.claude.com/docs/en/models/overview',
   status: name.startsWith('claude-mythos') ? 'restricted' : 'stable',
@@ -90,7 +91,7 @@ for (const name of ['kimi-k3.1-pro', 'kimi-k3.1-pro-highspeed', 'kimi-k3']) lang
   source: 'https://platform.kimi.ai/docs/models',
 };
 export const modelCatalog: Readonly<Record<ModelId, ModelDefinition>> = deepFreeze({ ...languageDefinitions, ...qwenModelDefinitions });
-export const pricingVersion = '2026-12-17';
+export const pricingVersion = '2026-12-22';
 const openaiSource = 'https://developers.openai.com/api/docs/pricing';
 export const xaiImageRates: Readonly<Record<'low' | 'medium', Readonly<Record<string, number>>>> = Object.freeze({
   low: Object.freeze({ '1k': 0.04, '1.5k': 0.05, '2k': 0.06 }),
@@ -120,6 +121,7 @@ for (const [name, input, output, cached] of [
 for (const [name, input, output, cached] of [
   ['claude-fable-5-2', 8, 40, 0.2], ['claude-mythos-5-2', 8, 40, 0.2],
   ['claude-fable-5-1', 10, 50, 0.25], ['claude-mythos-5-1', 10, 50, 0.25],
+  ['claude-opus-5-6', 4, 20, 0.2], ['claude-sonnet-5-6', 2, 10, 0.1],
   ['claude-opus-5-5', 4, 20, 0.2], ['claude-sonnet-5-5', 2, 10, 0.1], ['claude-sonnet-5', 2, 10, 0.2],
   ['claude-opus-5', 5, 25, 0.5], ['claude-haiku-4-5-20251001', 1, 5, 0.1],
 ] as const) priceDefinitions[`anthropic:${name}`] = {

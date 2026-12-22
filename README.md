@@ -69,13 +69,15 @@ With Yarn Plug'n'Play, run `yarn unplug @baiq-bq/llmclient` and copy the skill f
 | Provider | Adapter import suffix | SDK to install | Representative text models |
 | --- | --- | --- | --- |
 | OpenAI | `providers/openai` | `@ai-sdk/openai` | GPT-6.2 Sol, GPT-6.3 Astra, GPT-6.1 Terra, GPT-6 Luna |
-| Anthropic | `providers/anthropic` | `@ai-sdk/anthropic` | Claude Sonnet 5.5, Opus 5.5, Haiku 5.5, Fable 5.2 |
+| Anthropic | `providers/anthropic` | `@ai-sdk/anthropic` | Claude Sonnet 5.6, Opus 5.6, Haiku 5.5, Fable 5.2 |
 | Google | `providers/google` | `@ai-sdk/google` | Gemini 4 Hydrogen, Neon and Carbon |
 | xAI | `providers/xai` | `@ai-sdk/xai` | Grok 4.7, 4.6 and Build 0.1 |
 | DeepSeek | `providers/deepseek` | `@ai-sdk/deepseek` | DeepSeek Flash and V4 Pro |
 | Qwen (Alibaba Cloud Model Studio) | `providers/qwen` | `@ai-sdk/alibaba` | Qwen4 Max, Qwen4 35B A3B, Qwen3.8 Max and Flash |
 | Kimi (Moonshot AI) | `providers/kimi` | `@ai-sdk/moonshotai` | Kimi K3.1 Pro, Highspeed and K3 |
-| OpenRouter | `providers/openrouter` | `@openrouter/ai-sdk-provider` | GPT-6.3 Astra, GPT-6.2 Sol, Claude Sonnet 5.5 and Gemini 3.8 Flash |
+| OpenRouter | `providers/openrouter` | `@openrouter/ai-sdk-provider` | GPT-6.3 Astra, GPT-6.2 Sol, Claude Sonnet 5.6, Opus 5.6 and Gemini 3.8 Flash |
+
+Use `LanguageModel.ClaudeSonnet56` or `LanguageModel.ClaudeOpus56` for direct Anthropic requests. Both support up to 128,000 output tokens and always use adaptive thinking. Sonnet 5.6 defaults to medium effort. Opus 5.6 requires 30-day retention unless your organization qualifies for zero data retention. Keep earlier turns, tools and the system prompt unchanged when continuing a conversation. [Anthropic migration notes](https://platform.claude.com/docs/en/release-notes/overview)
 
 Use the installed package's `LanguageModel` and `ImageModel` constants for exact IDs and TypeScript autocomplete. Use `client.listModels()` to inspect supported operations, reasoning levels, file constraints and which providers are configured. Catalog inclusion does not establish provider account access or regional availability. For example, Claude Mythos requires approval, and preview or older aliases can change upstream.
 
@@ -105,7 +107,8 @@ const messages = [{ role: 'user' as const, content: 'Summarize this project in o
 for (const model of [
   LanguageModel.OpenRouterGPT63Astra,      // openrouter:openai/gpt-6.3-astra
   LanguageModel.OpenRouterGPT62Sol,        // openrouter:openai/gpt-6.2-sol
-  LanguageModel.OpenRouterClaudeSonnet55,  // openrouter:anthropic/claude-sonnet-5.5
+  LanguageModel.OpenRouterClaudeSonnet56,  // openrouter:anthropic/claude-sonnet-5.6
+  LanguageModel.OpenRouterClaudeOpus56,    // openrouter:anthropic/claude-opus-5.6
   LanguageModel.OpenRouterGemini38Flash,  // openrouter:google/gemini-3.8-flash
 ]) {
   const result = await client.generate({ model, messages });
@@ -117,7 +120,7 @@ By default, OpenRouter chooses the serving endpoint for the requested model. To 
 
 ```ts
 const streamed = client.stream({
-  model: LanguageModel.OpenRouterClaudeSonnet55,
+  model: LanguageModel.OpenRouterClaudeSonnet56,
   messages,
   providerOptions: {
     openrouter: { provider: { only: ['anthropic'], require_parameters: true } },
@@ -380,7 +383,7 @@ Reconcile provider spending at the granularity available from the billing report
 
 ## Text model pricing
 
-Standard on-demand rates in USD per million tokens. Snapshot reviewed on **2026-12-17**. A dash means that the package does not apply a rate for that field. The table shows base rates. The cost recorder applies supported billing adjustments and records them on each attempt in `cost.appliedPricing.tokenPricing`. Account-specific charges and discounts can require verified overrides or invoice reconciliation.
+Standard on-demand rates in USD per million tokens. Snapshot reviewed on **2026-12-22**. A dash means that the package does not apply a rate for that field. The table shows base rates. The cost recorder applies supported billing adjustments and records them on each attempt in `cost.appliedPricing.tokenPricing`. Account-specific charges and discounts can require verified overrides or invoice reconciliation.
 
 | Provider and models | Input | Output | Cache read | Cache write |
 | --- | ---: | ---: | ---: | ---: |
@@ -392,9 +395,9 @@ Standard on-demand rates in USD per million tokens. Snapshot reviewed on **2026-
 | OpenAI GPT-6 Luna | 0.1 | 0.5 | 0.01 | 0.125 |
 | Anthropic Claude Fable 5.2, Mythos 5.2 | 8 | 40 | 0.2 | 10 |
 | Anthropic Claude Fable 5.1, Mythos 5.1 | 10 | 50 | 0.25 | 12.5 |
-| Anthropic Claude Opus 5.5 | 4 | 20 | 0.2 | 5 |
+| Anthropic Claude Opus 5.6, 5.5 | 4 | 20 | 0.2 | 5 |
 | Anthropic Claude Opus 5 | 5 | 25 | 0.5 | 6.25 |
-| Anthropic Claude Sonnet 5.5 | 2 | 10 | 0.1 | 2.5 |
+| Anthropic Claude Sonnet 5.6, 5.5 | 2 | 10 | 0.1 | 2.5 |
 | Anthropic Claude Sonnet 5 | 2 | 10 | 0.2 | 2.5 |
 | Anthropic Claude Haiku 5.5 | 0.1 | 0.5 | 0.01 | 0.125 |
 | Anthropic Claude Haiku 4.5 | 1 | 5 | 0.1 | 1.25 |

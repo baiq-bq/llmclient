@@ -61,7 +61,7 @@ function add(
     };
     qwenPriceDefinitions[`qwen:${id}`] = {
       rates, ...(tiers?.length === 1 ? { longContext: tiers[0] } : tiers ? { contextTiers: tiers } : {}),
-      source: pricingSource, version: '2026-12-17', cachedInputFallback: false,
+      source: pricingSource, version: '2026-12-22', cachedInputFallback: false,
     };
   }
 }

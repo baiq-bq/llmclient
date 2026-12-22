@@ -2,6 +2,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { z } from 'zod';
 import { createLlmClient, EmbeddingModel, ImageModel, LanguageModel, LlmError, tool } from '../src/index.js';
+import { anthropicAdapter } from '../src/providers/anthropic.js';
 import { openaiAdapter } from '../src/providers/openai.js';
 import { googleAdapter } from '../src/providers/google.js';
 import { deepseekAdapter } from '../src/providers/deepseek.js';
@@ -108,5 +109,14 @@ export async function qwenExample(apiKey: string, signal?: AbortSignal) {
     messages: [{ role: 'user', content: 'Explain how semantic search ranks passages.' }],
     reasoning: { effort: 'low', budgetTokens: 1024 },
     signal,
+  });
+}
+
+export async function claudeExample(apiKey: string, prompt: string, complex = false) {
+  const client = createLlmClient({ providers: [anthropicAdapter({ apiKey })] });
+  return client.generate({
+    model: complex ? LanguageModel.ClaudeOpus56 : LanguageModel.ClaudeSonnet56,
+    messages: [{ role: 'user', content: prompt }],
+    reasoning: { effort: complex ? 'high' : 'medium' },
   });
 }

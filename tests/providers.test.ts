@@ -170,8 +170,11 @@ describe('real SDK adapters using simulated HTTP', () => {
     expect(result.cost.status).toBe('known');
     expect(result.cost.estimatedUsd).toBeCloseTo(2.2 * (80 * 4 + 10 * 0.2 + 10 * 5 + 30 * 20) / 1e6, 12);
   });
-  it('prices both Anthropic cache lifetimes using the reported token split', async () => {
-    const model = LanguageModel.ClaudeSonnet55;
+  it.each([
+    [LanguageModel.ClaudeSonnet55, 0.000492],
+    [LanguageModel.ClaudeSonnet56, 0.000492],
+    [LanguageModel.ClaudeOpus56, 0.000984],
+  ] as const)('prices both cache lifetimes for %s using the reported token split', async (model, expected) => {
     const payload = { ...response(model, 'hello'), usage: {
       input_tokens: 80, output_tokens: 30, cache_read_input_tokens: 10, cache_creation_input_tokens: 10,
       cache_creation: { ephemeral_5m_input_tokens: 6, ephemeral_1h_input_tokens: 4 },
@@ -179,7 +182,7 @@ describe('real SDK adapters using simulated HTTP', () => {
     const result = await client(async () => Response.json(payload)).generate({ model, messages });
     expect(result.usage).toMatchObject({ cacheWriteTokens: 10, cacheWrite1hTokens: 4, cachedInputTokens: 10 });
     expect(result.cost.status).toBe('known');
-    expect(result.cost.estimatedUsd).toBeCloseTo(0.000492, 12);
+    expect(result.cost.estimatedUsd).toBeCloseTo(expected, 12);
   });
   it.each(models)('generates text and normalizes accounting for %s', async model => {
     const send = vi.fn<typeof fetch>(async () => Response.json(response(model, 'hello')));
